@@ -1,5 +1,5 @@
-const nodemailer = require("nodemailer");
-const { HttpError } = require("./http");
+import { HttpError } from "./http.js";
+import nodemailer from "nodemailer";
 
 function getTransport() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM } =
@@ -41,4 +41,4 @@ function accountLink(path, token) {
   return new URL(`${path}?token=${encodeURIComponent(token)}`, base).toString();
 }
 
-module.exports = { accountLink, sendAccountLink };
+export { accountLink, sendAccountLink };

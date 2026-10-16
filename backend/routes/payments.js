@@ -1,13 +1,13 @@
-const express = require("express");
-const Booking = require("../models/Booking");
-const Payment = require("../models/Payment");
-const Student = require("../models/Student");
-const { requireAuth, requireVerifiedEmail } = require("../middleware/auth");
-const {
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
+import {
   confirmCapturedPayment,
-} = require("../services/payments");
-const { razorpayClient, verifyPaymentSignature } = require("../services/razorpay");
-const { HttpError, idParam, pageOptions } = require("../utils/http");
+} from "../services/payments.js";
+import { razorpayClient, verifyPaymentSignature } from "../services/razorpay.js";
+import { HttpError, idParam, pageOptions } from "../utils/http.js";
+import express from "express";
+import Booking from "../models/Booking.js";
+import Payment from "../models/Payment.js";
+import Student from "../models/Student.js";
 
 const router = express.Router();
 
@@ -195,4 +195,4 @@ function publicPayment(payment) {
   return value;
 }
 
-module.exports = router;
+export default router;

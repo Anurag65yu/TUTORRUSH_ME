@@ -1,7 +1,7 @@
-const crypto = require("node:crypto");
-const jwt = require("jsonwebtoken");
-const AuthSession = require("../models/AuthSession");
-const { jwtSecret } = require("../middleware/auth");
+import { jwtSecret } from "../middleware/auth.js";
+import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
+import AuthSession from "../models/AuthSession.js";
 
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -40,4 +40,4 @@ async function createSession(user, userAgent) {
   };
 }
 
-module.exports = { createAccessToken, createSession, hashToken, randomToken };
+export { createAccessToken, createSession, hashToken, randomToken };

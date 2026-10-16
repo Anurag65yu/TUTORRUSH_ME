@@ -1,11 +1,11 @@
-const bcrypt = require("bcryptjs");
-const express = require("express");
-const AuthSession = require("../models/AuthSession");
-const User = require("../models/User");
-const { requireAuth } = require("../middleware/auth");
-const { createSession, hashToken, randomToken } = require("../utils/auth");
-const { accountLink, sendAccountLink } = require("../utils/mail");
-const { HttpError, publicUser } = require("../utils/http");
+import { requireAuth } from "../middleware/auth.js";
+import { createSession, hashToken, randomToken } from "../utils/auth.js";
+import { accountLink, sendAccountLink } from "../utils/mail.js";
+import { HttpError, publicUser } from "../utils/http.js";
+import bcrypt from "bcryptjs";
+import express from "express";
+import AuthSession from "../models/AuthSession.js";
+import User from "../models/User.js";
 
 const router = express.Router();
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
@@ -241,4 +241,4 @@ router.patch("/me", requireAuth, async (req, res) => {
   res.json({ user: publicUser(user) });
 });
 
-module.exports = router;
+export default router;

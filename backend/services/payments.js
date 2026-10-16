@@ -1,12 +1,12 @@
-const mongoose = require("mongoose");
-const Booking = require("../models/Booking");
-const Notification = require("../models/Notification");
-const Payment = require("../models/Payment");
-const Session = require("../models/Session");
-const Student = require("../models/Student");
-const Tutor = require("../models/Tutor");
-const { razorpayClient } = require("./razorpay");
-const { HttpError } = require("../utils/http");
+import { razorpayClient } from "./razorpay.js";
+import { HttpError } from "../utils/http.js";
+import mongoose from "mongoose";
+import Booking from "../models/Booking.js";
+import Notification from "../models/Notification.js";
+import Payment from "../models/Payment.js";
+import Session from "../models/Session.js";
+import Student from "../models/Student.js";
+import Tutor from "../models/Tutor.js";
 
 async function confirmCapturedPayment(payment, providerPaymentId) {
   const dbSession = await mongoose.startSession();
@@ -207,4 +207,4 @@ async function startRefund(payment, refundAmountPaise = payment.amountPaise) {
   return refund;
 }
 
-module.exports = { confirmCapturedPayment, startRefund };
+export { confirmCapturedPayment, startRefund };

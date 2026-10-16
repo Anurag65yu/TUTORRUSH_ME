@@ -10,7 +10,8 @@ by default; refresh tokens are opaque, rotated on use, and stored only as hashes
    access secret, SMTP, the public frontend URL, and Razorpay test/live credentials.
 2. Ensure the MongoDB deployment supports transactions (a replica set is required
    for payment confirmation).
-3. Run `npm install`, then `npm run dev` (or `npm start`).
+3. From `backend/`, run `npm install`, then `npm run dev` (or `npm start`).
+   The backend uses native Node.js ES modules and requires Node.js 20.19 or later.
 4. Set the Razorpay webhook URL to `/api/payments/webhook` and use the same webhook
    secret as `RAZORPAY_WEBHOOK_SECRET`.
 

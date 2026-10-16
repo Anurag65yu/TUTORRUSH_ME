@@ -1,7 +1,7 @@
-require("dotenv").config();
-
-const app = require("./app");
-const connectDB = require("./config/db");
+import "dotenv/config";
+import app from "./app.js";
+import connectDB from "./config/db.js";
+import mongoose from "mongoose";
 
 async function start() {
   await connectDB();
@@ -13,7 +13,6 @@ async function start() {
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => {
       server.close(async () => {
-        const mongoose = require("mongoose");
         await mongoose.disconnect();
         process.exit(0);
       });

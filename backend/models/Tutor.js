@@ -1,5 +1,4 @@
-
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const qualificationSchema = new mongoose.Schema(
   {
@@ -289,4 +288,4 @@ tutorSchema.index({
   "location.coordinates": "2dsphere",
 });
 
-module.exports = mongoose.model("Tutor", tutorSchema);
+export default mongoose.model("Tutor", tutorSchema);

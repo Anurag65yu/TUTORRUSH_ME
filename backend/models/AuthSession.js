@@ -1,5 +1,4 @@
-
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const authSessionSchema = new mongoose.Schema(
   {
@@ -43,7 +42,7 @@ authSessionSchema.index(
   { expireAfterSeconds: 0 }
 );
 
-module.exports = mongoose.model(
+export default mongoose.model(
   "AuthSession",
   authSessionSchema
 );

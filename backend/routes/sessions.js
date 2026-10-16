@@ -1,17 +1,17 @@
-const express = require("express");
-const mongoose = require("mongoose");
-const Booking = require("../models/Booking");
-const Session = require("../models/Session");
-const Student = require("../models/Student");
-const Tutor = require("../models/Tutor");
-const { requireAuth, requireVerifiedEmail } = require("../middleware/auth");
-const { notify } = require("../utils/notifications");
-const {
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
+import { notify } from "../utils/notifications.js";
+import {
   HttpError,
   idParam,
   pageOptions,
   parseISODateTime,
-} = require("../utils/http");
+} from "../utils/http.js";
+import express from "express";
+import mongoose from "mongoose";
+import Booking from "../models/Booking.js";
+import Session from "../models/Session.js";
+import Student from "../models/Student.js";
+import Tutor from "../models/Tutor.js";
 
 const router = express.Router();
 
@@ -252,4 +252,4 @@ router.post("/:id/complete", requireAuth, requireVerifiedEmail, async (req, res)
   res.json({ session: await Session.findById(sessionId) });
 });
 
-module.exports = router;
+export default router;

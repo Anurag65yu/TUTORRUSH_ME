@@ -1,5 +1,4 @@
-
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const topicSchema = new mongoose.Schema(
   {
@@ -46,4 +45,4 @@ topicSchema.index(
   { unique: true }
 );
 
-module.exports = mongoose.model("Topic", topicSchema);
+export default mongoose.model("Topic", topicSchema);

@@ -1,6 +1,6 @@
-const Razorpay = require("razorpay");
-const crypto = require("node:crypto");
-const { HttpError } = require("../utils/http");
+import { HttpError } from "../utils/http.js";
+import Razorpay from "razorpay";
+import crypto from "node:crypto";
 
 function razorpayClient() {
   if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
@@ -53,7 +53,7 @@ function verifyWebhookSignature(body, signature) {
     crypto.timingSafeEqual(supplied, expected);
 }
 
-module.exports = {
+export {
   razorpayClient,
   verifyPaymentSignature,
   verifyWebhookSignature,

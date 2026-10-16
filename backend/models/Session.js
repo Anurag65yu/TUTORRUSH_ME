@@ -1,5 +1,4 @@
-
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const sessionSchema = new mongoose.Schema(
   {
@@ -107,4 +106,4 @@ sessionSchema.add({
 sessionSchema.index({ tutorId: 1, scheduledStart: 1 });
 sessionSchema.index({ studentId: 1, scheduledStart: 1 });
 
-module.exports = mongoose.model("Session", sessionSchema);
+export default mongoose.model("Session", sessionSchema);

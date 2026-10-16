@@ -1,4 +1,4 @@
-const Notification = require("../models/Notification");
+import Notification from "../models/Notification.js";
 
 async function notify({
   userId,
@@ -19,4 +19,4 @@ async function notify({
   }], session ? { session } : undefined);
 }
 
-module.exports = { notify };
+export { notify };

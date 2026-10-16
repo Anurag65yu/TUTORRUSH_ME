@@ -1,15 +1,15 @@
-const express = require("express");
-const mongoose = require("mongoose");
-const Subject = require("../models/Subject");
-const Topic = require("../models/Topic");
-const Tutor = require("../models/Tutor");
-const User = require("../models/User");
-const { requireAuth, requireVerifiedEmail } = require("../middleware/auth");
-const {
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
+import {
   HttpError,
   idParam,
   pageOptions,
-} = require("../utils/http");
+} from "../utils/http.js";
+import express from "express";
+import mongoose from "mongoose";
+import Subject from "../models/Subject.js";
+import Topic from "../models/Topic.js";
+import Tutor from "../models/Tutor.js";
+import User from "../models/User.js";
 
 const router = express.Router();
 const tutorFields = [
@@ -205,4 +205,4 @@ router.get("/:id", async (req, res) => {
   res.json({ profile });
 });
 
-module.exports = router;
+export default router;

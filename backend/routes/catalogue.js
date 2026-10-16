@@ -1,8 +1,8 @@
-const express = require("express");
-const Subject = require("../models/Subject");
-const Topic = require("../models/Topic");
-const { requireAuth, requireRoles } = require("../middleware/auth");
-const { HttpError, idParam } = require("../utils/http");
+import { requireAuth, requireRoles } from "../middleware/auth.js";
+import { HttpError, idParam } from "../utils/http.js";
+import express from "express";
+import Subject from "../models/Subject.js";
+import Topic from "../models/Topic.js";
 
 const router = express.Router();
 
@@ -99,4 +99,4 @@ router.patch(
   }
 );
 
-module.exports = router;
+export default router;

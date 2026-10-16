@@ -1,5 +1,4 @@
-
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const timeSlotSchema = new mongoose.Schema(
   {
@@ -199,7 +198,7 @@ learningRequirementSchema.index({
   "location.coordinates": "2dsphere",
 });
 
-module.exports = mongoose.model(
+export default mongoose.model(
   "LearningRequirement",
   learningRequirementSchema
 );

@@ -1,12 +1,11 @@
-require("dotenv").config();
-
-const express = require("express");
-const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
-const mongoose = require("mongoose");
-const api = require("./routes");
-const paymentWebhook = require("./routes/paymentWebhook");
-const { HttpError } = require("./utils/http");
+import "dotenv/config";
+import { HttpError } from "./utils/http.js";
+import express from "express";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import mongoose from "mongoose";
+import api from "./routes/index.js";
+import paymentWebhook from "./routes/paymentWebhook.js";
 
 const app = express();
 
@@ -74,4 +73,4 @@ app.use((error, req, res, next) => {
   });
 });
 
-module.exports = app;
+export default app;

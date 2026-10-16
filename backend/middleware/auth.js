@@ -1,6 +1,6 @@
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
-const { HttpError } = require("../utils/http");
+import { HttpError } from "../utils/http.js";
+import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 
 function jwtSecret() {
   const secret = process.env.JWT_ACCESS_SECRET;
@@ -66,4 +66,4 @@ function requireVerifiedEmail(req, res, next) {
   next();
 }
 
-module.exports = { jwtSecret, requireAuth, requireRoles, requireVerifiedEmail };
+export { jwtSecret, requireAuth, requireRoles, requireVerifiedEmail };

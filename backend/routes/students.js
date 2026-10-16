@@ -1,8 +1,8 @@
-const express = require("express");
-const Student = require("../models/Student");
-const User = require("../models/User");
-const { requireAuth, requireVerifiedEmail } = require("../middleware/auth");
-const { HttpError, publicUser } = require("../utils/http");
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
+import { HttpError, publicUser } from "../utils/http.js";
+import express from "express";
+import Student from "../models/Student.js";
+import User from "../models/User.js";
 
 const router = express.Router();
 const studentFields = [
@@ -50,4 +50,4 @@ router.put(
   }
 );
 
-module.exports = router;
+export default router;

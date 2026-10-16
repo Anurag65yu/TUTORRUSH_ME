@@ -1,7 +1,7 @@
-const express = require("express");
-const Notification = require("../models/Notification");
-const { requireAuth } = require("../middleware/auth");
-const { HttpError, idParam, pageOptions } = require("../utils/http");
+import { requireAuth } from "../middleware/auth.js";
+import { HttpError, idParam, pageOptions } from "../utils/http.js";
+import express from "express";
+import Notification from "../models/Notification.js";
 
 const router = express.Router();
 
@@ -49,4 +49,4 @@ router.post("/read-all", requireAuth, async (req, res) => {
   res.json({ updatedCount: result.modifiedCount });
 });
 
-module.exports = router;
+export default router;

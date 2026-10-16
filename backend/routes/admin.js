@@ -1,11 +1,11 @@
-const express = require("express");
-const Tutor = require("../models/Tutor");
-const User = require("../models/User");
-const Payment = require("../models/Payment");
-const { requireAuth, requireRoles } = require("../middleware/auth");
-const { notify } = require("../utils/notifications");
-const { HttpError, idParam, pageOptions } = require("../utils/http");
-const { startRefund } = require("../services/payments");
+import { requireAuth, requireRoles } from "../middleware/auth.js";
+import { notify } from "../utils/notifications.js";
+import { HttpError, idParam, pageOptions } from "../utils/http.js";
+import { startRefund } from "../services/payments.js";
+import express from "express";
+import Tutor from "../models/Tutor.js";
+import User from "../models/User.js";
+import Payment from "../models/Payment.js";
 
 const router = express.Router();
 router.use(requireAuth, requireRoles("ADMIN"));
@@ -159,4 +159,4 @@ router.post("/payments/:id/refund", async (req, res) => {
   });
 });
 
-module.exports = router;
+export default router;

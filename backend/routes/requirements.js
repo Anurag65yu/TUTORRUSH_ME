@@ -1,17 +1,17 @@
-const express = require("express");
-const mongoose = require("mongoose");
-const LearningRequirement = require("../models/LearningRequirement");
-const Student = require("../models/Student");
-const Subject = require("../models/Subject");
-const Topic = require("../models/Topic");
-const Tutor = require("../models/Tutor");
-const { requireAuth, requireVerifiedEmail } = require("../middleware/auth");
-const {
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
+import {
   HttpError,
   idParam,
   pageOptions,
   parseISODateTime,
-} = require("../utils/http");
+} from "../utils/http.js";
+import express from "express";
+import mongoose from "mongoose";
+import LearningRequirement from "../models/LearningRequirement.js";
+import Student from "../models/Student.js";
+import Subject from "../models/Subject.js";
+import Topic from "../models/Topic.js";
+import Tutor from "../models/Tutor.js";
 
 const router = express.Router();
 const editableFields = [
@@ -295,4 +295,4 @@ function minutesToTime(minutes) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-module.exports = router;
+export default router;

@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -21,7 +23,6 @@ function requireValue(value, message) {
 }
 
 function idParam(value) {
-  const mongoose = require("mongoose");
   if (!mongoose.isValidObjectId(value)) {
     throw badRequest("A valid resource ID is required.");
   }
@@ -64,7 +65,7 @@ function publicUser(user) {
   };
 }
 
-module.exports = {
+export {
   HttpError,
   badRequest,
   idParam,

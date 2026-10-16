@@ -1,11 +1,11 @@
-const express = require("express");
-const mongoose = require("mongoose");
-const Booking = require("../models/Booking");
-const Review = require("../models/Review");
-const Student = require("../models/Student");
-const Tutor = require("../models/Tutor");
-const { requireAuth, requireVerifiedEmail } = require("../middleware/auth");
-const { HttpError, idParam, pageOptions } = require("../utils/http");
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
+import { HttpError, idParam, pageOptions } from "../utils/http.js";
+import express from "express";
+import mongoose from "mongoose";
+import Booking from "../models/Booking.js";
+import Review from "../models/Review.js";
+import Student from "../models/Student.js";
+import Tutor from "../models/Tutor.js";
 
 const router = express.Router();
 
@@ -94,4 +94,4 @@ router.post("/", requireAuth, requireVerifiedEmail, async (req, res) => {
   res.status(201).json({ review });
 });
 
-module.exports = router;
+export default router;

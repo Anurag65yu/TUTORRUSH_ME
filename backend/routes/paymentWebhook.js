@@ -1,11 +1,11 @@
-const mongoose = require("mongoose");
-const Payment = require("../models/Payment");
-const Booking = require("../models/Booking");
-const Notification = require("../models/Notification");
-const Student = require("../models/Student");
-const Tutor = require("../models/Tutor");
-const { confirmCapturedPayment } = require("../services/payments");
-const { verifyWebhookSignature } = require("../services/razorpay");
+import { confirmCapturedPayment } from "../services/payments.js";
+import { verifyWebhookSignature } from "../services/razorpay.js";
+import mongoose from "mongoose";
+import Payment from "../models/Payment.js";
+import Booking from "../models/Booking.js";
+import Notification from "../models/Notification.js";
+import Student from "../models/Student.js";
+import Tutor from "../models/Tutor.js";
 
 async function handler(req, res, next) {
   try {
@@ -133,4 +133,4 @@ async function handler(req, res, next) {
   }
 }
 
-module.exports = handler;
+export default handler;

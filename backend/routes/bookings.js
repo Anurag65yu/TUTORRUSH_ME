@@ -1,19 +1,19 @@
-const express = require("express");
-const mongoose = require("mongoose");
-const Student = require("../models/Student");
-const Tutor = require("../models/Tutor");
-const Booking = require("../models/Booking");
-const LearningRequirement = require("../models/LearningRequirement");
-const Payment = require("../models/Payment");
-const Session = require("../models/Session");
-const { requireAuth, requireVerifiedEmail } = require("../middleware/auth");
-const { notify } = require("../utils/notifications");
-const {
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
+import { notify } from "../utils/notifications.js";
+import {
   HttpError,
   idParam,
   pageOptions,
   parseISODateTime,
-} = require("../utils/http");
+} from "../utils/http.js";
+import express from "express";
+import mongoose from "mongoose";
+import Student from "../models/Student.js";
+import Tutor from "../models/Tutor.js";
+import Booking from "../models/Booking.js";
+import LearningRequirement from "../models/LearningRequirement.js";
+import Payment from "../models/Payment.js";
+import Session from "../models/Session.js";
 
 const router = express.Router();
 const ACTIVE_BOOKING_STATES = [
@@ -470,4 +470,4 @@ router.post("/:id/cancel", requireAuth, async (req, res) => {
   });
 });
 
-module.exports = router;
+export default router;
