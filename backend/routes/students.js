@@ -10,6 +10,7 @@ const studentFields = [
   "institution",
   "location",
   "preferredTeachingModes",
+  "subjects",
   "learningPreferences",
 ];
 

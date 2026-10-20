@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useContext, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
   Mail,
@@ -10,8 +10,13 @@ import {
   BookOpen
 } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout.jsx';
+import AuthContext from '../context/AuthContext.jsx';
+import { errorMessage } from '../services/api.js';
 
 function Login() {
+  const auth = useContext(AuthContext);
+  const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -33,7 +38,7 @@ function Login() {
     setError('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!formData.email.trim() || !formData.password) {
@@ -44,13 +49,28 @@ function Login() {
     setLoading(true);
     setError('');
 
-    // Demo login only. Connect this form to the backend API later.
-    setTimeout(() => {
+    try {
+      const user = await auth.login({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+      const requestedRole = formData.role.toUpperCase();
+      const roles = user.roles?.length ? user.roles : [user.role];
+      const requestedPath = location.state?.from?.pathname;
+      const defaultPath = roles.includes(requestedRole)
+        ? `/${formData.role}/dashboard`
+        : roles.includes('ADMIN')
+          ? '/admin/dashboard'
+          : roles.includes('TUTOR')
+            ? '/tutor/dashboard'
+            : '/student/dashboard';
+
+      navigate(requestedPath || defaultPath, { replace: true });
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to sign in. Please try again.'));
+    } finally {
       setLoading(false);
-      setError(
-        'Backend authentication is not connected yet. Please connect the login API to continue.'
-      );
-    }, 500);
+    }
   };
 
   return (
@@ -196,8 +216,7 @@ function Login() {
               </p>
 
               <p className="auth-demo-note">
-                This is the frontend login page. Real login requires backend
-                authentication and role verification.
+                Sign in with the role assigned to your TutorRush account.
               </p>
             </div>
           </div>

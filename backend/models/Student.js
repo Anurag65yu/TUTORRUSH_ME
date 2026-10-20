@@ -65,6 +65,17 @@ const studentSchema = new mongoose.Schema(
       default: ["ONLINE"],
     },
 
+    subjects: {
+      type: [
+        {
+          type: String,
+          trim: true,
+          maxlength: 100,
+        },
+      ],
+      default: [],
+    },
+
     bookingLockVersion: {
       type: Number,
       default: 0,

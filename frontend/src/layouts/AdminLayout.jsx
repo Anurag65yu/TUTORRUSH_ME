@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
@@ -10,10 +10,12 @@ import {
   Home,
   ShieldCheck
 } from 'lucide-react';
+import AuthContext from '../context/AuthContext.jsx';
 
 function AdminLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
+  const auth = useContext(AuthContext);
 
   const navItems = [
     {
@@ -30,8 +32,8 @@ function AdminLayout({ children }) {
 
   const closeSidebar = () => setSidebarOpen(false);
 
-  const handleLogout = () => {
-    // Connect to the authentication context later.
+  const handleLogout = async () => {
+    await auth.logout();
     navigate('/login');
   };
 

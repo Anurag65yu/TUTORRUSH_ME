@@ -2,22 +2,31 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GraduationCap, Mail, ArrowRight } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout.jsx';
+import { api, errorMessage } from '../services/api.js';
 
 function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!email.trim()) {
       return;
     }
 
-    // Demo only. Connect this form to the backend password reset API later.
-    setNotice(
-      'Password reset is not connected to a backend yet, so no email was sent.'
-    );
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.post('/auth/forgot-password', { email: email.trim() });
+      setNotice(data.message);
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to request a password reset.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -38,10 +47,12 @@ function ForgotPassword() {
               </div>
 
               {notice && (
-                <div className="auth-error" role="status">
+                <div className="auth-success" role="status">
                   {notice}
                 </div>
               )}
+
+              {error && <div className="auth-error" role="alert">{error}</div>}
 
               <form onSubmit={handleSubmit}>
                 <div className="form-group">
@@ -57,6 +68,7 @@ function ForgotPassword() {
                       onChange={(event) => {
                         setEmail(event.target.value);
                         setNotice('');
+                        setError('');
                       }}
                       autoComplete="email"
                       required
@@ -64,8 +76,8 @@ function ForgotPassword() {
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary auth-submit">
-                  Send Reset Link <ArrowRight size={19} />
+                <button type="submit" className="btn btn-primary auth-submit" disabled={loading}>
+                  {loading ? 'Sending…' : 'Send Reset Link'} {!loading && <ArrowRight size={19} />}
                 </button>
               </form>
 

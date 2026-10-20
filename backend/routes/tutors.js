@@ -101,6 +101,7 @@ router.get("/", async (req, res) => {
     Tutor.find(filter)
       .select("-reviewedBy -rejectionReason -location.coordinates")
       .populate("userId", "name")
+      .populate("expertise.subjectId", "name")
       .sort({ ratingAverage: -1, reviewCount: -1, createdAt: -1 })
       .skip(skip)
       .limit(limit)

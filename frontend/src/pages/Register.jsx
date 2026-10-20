@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
   User,
@@ -11,10 +11,12 @@ import {
   BookOpen
 } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout.jsx';
+import { api, errorMessage } from '../services/api.js';
 
-const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = 12;
 
 function Register() {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -25,6 +27,7 @@ function Register() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleChange = (event) => {
@@ -36,9 +39,10 @@ function Register() {
     }));
 
     setError('');
+    setNotice('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!formData.name.trim() || !formData.email.trim()) {
@@ -59,13 +63,20 @@ function Register() {
     setLoading(true);
     setError('');
 
-    // Demo only. Connect this form to the backend registration API later.
-    setTimeout(() => {
+    try {
+      const { data } = await api.post('/auth/register', {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        role: formData.role.toUpperCase(),
+      });
+      setNotice(data.message);
+      setTimeout(() => navigate('/login'), 2500);
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to create your account.'));
+    } finally {
       setLoading(false);
-      setError(
-        'Backend registration is not connected yet. Please connect the register API to continue.'
-      );
-    }, 500);
+    }
   };
 
   return (
@@ -122,6 +133,12 @@ function Register() {
               {error && (
                 <div className="auth-error" role="alert">
                   {error}
+                </div>
+              )}
+
+              {notice && (
+                <div className="auth-success" role="status">
+                  {notice} You can sign in after verifying your email.
                 </div>
               )}
 
@@ -243,8 +260,7 @@ function Register() {
               </p>
 
               <p className="auth-demo-note">
-                This is the frontend registration page. Real sign-up requires
-                backend authentication.
+                We will send a verification link to secure your new account.
               </p>
             </div>
           </div>

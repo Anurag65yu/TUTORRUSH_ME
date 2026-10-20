@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
@@ -12,10 +12,12 @@ import {
   LogOut,
   Home
 } from 'lucide-react';
+import AuthContext from '../context/AuthContext.jsx';
 
 function StudentLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
+  const auth = useContext(AuthContext);
 
   const navItems = [
     {
@@ -45,8 +47,8 @@ function StudentLayout({ children }) {
     }
   ];
 
-  const handleLogout = () => {
-    // Authentication and logout logic will be connected later.
+  const handleLogout = async () => {
+    await auth.logout();
     navigate('/login');
   };
 

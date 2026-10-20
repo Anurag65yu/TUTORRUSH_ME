@@ -27,10 +27,8 @@ function ProtectedRoute({ allowedRoles = [] }) {
   }
 
   // Restrict access according to the user's role.
-  if (
-    allowedRoles.length > 0 &&
-    !allowedRoles.includes(auth.user.role)
-  ) {
+  const roles = auth.user.roles?.length ? auth.user.roles : [auth.user.role];
+  if (allowedRoles.length > 0 && !allowedRoles.some(role => roles.includes(role))) {
     return <Navigate to="/" replace />;
   }
 

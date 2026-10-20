@@ -1,12 +1,24 @@
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Menu, X, GraduationCap } from 'lucide-react';
+import AuthContext from '../context/AuthContext.jsx';
 
 function Navbar() {
+  const auth = useContext(AuthContext);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const closeMenu = () => setMenuOpen(false);
+  const dashboardPath = auth?.user?.roles?.includes('ADMIN')
+    ? '/admin/dashboard'
+    : auth?.user?.roles?.includes('TUTOR')
+      ? '/tutor/dashboard'
+      : '/student/dashboard';
+
+  const handleLogout = async () => {
+    await auth.logout();
+    closeMenu();
+  };
 
   const navLinkClass = ({ isActive }) =>
     isActive ? 'nav-link active' : 'nav-link';
@@ -46,21 +58,13 @@ function Navbar() {
           </NavLink>
 
           <div className="navbar-actions">
-            <Link
-              to="/login"
-              className="btn btn-outline navbar-login"
-              onClick={closeMenu}
-            >
-              Login
-            </Link>
-
-            <Link
-              to="/register"
-              className="btn btn-primary navbar-register"
-              onClick={closeMenu}
-            >
-              Get Started
-            </Link>
+            {auth?.user ? <>
+              <Link to={dashboardPath} className="btn btn-outline navbar-login" onClick={closeMenu}>Dashboard</Link>
+              <button type="button" className="btn btn-primary navbar-register" onClick={handleLogout}>Logout</button>
+            </> : <>
+              <Link to="/login" className="btn btn-outline navbar-login" onClick={closeMenu}>Login</Link>
+              <Link to="/register" className="btn btn-primary navbar-register" onClick={closeMenu}>Get Started</Link>
+            </>}
           </div>
         </nav>
       </div>

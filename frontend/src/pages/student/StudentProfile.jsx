@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import {
   UserRound,
   Mail,
@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 
 import StudentLayout from '../../layouts/StudentLayout.jsx';
+import AuthContext from '../../context/AuthContext.jsx';
+import { api, errorMessage } from '../../services/api.js';
 
 const initialProfile = {
   fullName: '',
@@ -26,8 +28,44 @@ const initialProfile = {
 };
 
 function StudentProfile() {
+  const auth = useContext(AuthContext);
   const [profile, setProfile] = useState(initialProfile);
+  const [savedProfile, setSavedProfile] = useState(initialProfile);
   const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadProfile() {
+      try {
+        const { data } = await api.get('/students/profile');
+        const nextProfile = {
+          fullName: data.user?.name || '',
+          email: data.user?.email || '',
+          phone: data.user?.phone || '',
+          education: data.profile?.educationLevel || '',
+          institution: data.profile?.institution || '',
+          city: data.profile?.location?.city || '',
+          subjects: (data.profile?.subjects || []).join(', '),
+          bio: data.profile?.learningPreferences || '',
+        };
+        if (active) {
+          setProfile(nextProfile);
+          setSavedProfile(nextProfile);
+        }
+      } catch (requestError) {
+        if (active) setError(errorMessage(requestError, 'Unable to load your profile.'));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadProfile();
+    return () => { active = false; };
+  }, []);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -38,18 +76,47 @@ function StudentProfile() {
     }));
 
     setSaved(false);
+    setError('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-
-    // Demo only: this saves the profile in the current page state.
-    setSaved(true);
+    setSaving(true);
+    setError('');
+    try {
+      const [{ data: account }, { data: student }] = await Promise.all([
+        api.patch('/auth/me', { name: profile.fullName.trim(), phone: profile.phone.trim() }),
+        api.put('/students/profile', {
+          educationLevel: profile.education,
+          institution: profile.institution.trim(),
+          location: { city: profile.city.trim() },
+          subjects: profile.subjects.split(',').map(subject => subject.trim()).filter(Boolean),
+          learningPreferences: profile.bio.trim(),
+        }),
+      ]);
+      const nextProfile = {
+        ...profile,
+        fullName: account.user.name,
+        email: account.user.email,
+        phone: account.user.phone || '',
+        subjects: (student.profile.subjects || []).join(', '),
+        bio: student.profile.learningPreferences || '',
+      };
+      setProfile(nextProfile);
+      setSavedProfile(nextProfile);
+      auth.setUser(account.user);
+      setSaved(true);
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to save your profile.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleReset = () => {
-    setProfile(initialProfile);
+    setProfile(savedProfile);
     setSaved(false);
+    setError('');
   };
 
   const initials = profile.fullName.trim()
@@ -139,12 +206,14 @@ function StudentProfile() {
               <div className="student-profile-success">
                 <CheckCircle size={19} />
                 <span>
-                  Profile details saved in this demo session.
+                  Profile details saved to your account.
                 </span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit}>
+            {error && <div className="auth-error" role="alert">{error}</div>}
+
+            <form onSubmit={handleSubmit} aria-busy={loading}>
               <div className="student-profile-form-grid">
                 <div className="form-group">
                   <label htmlFor="fullName">Full Name</label>
@@ -168,8 +237,9 @@ function StudentProfile() {
                     type="email"
                     placeholder="Enter your email address"
                     value={profile.email}
-                    onChange={handleChange}
                     autoComplete="email"
+                    readOnly
+                    aria-readonly="true"
                     required
                   />
                 </div>
@@ -202,16 +272,10 @@ function StudentProfile() {
                     required
                   >
                     <option value="">Select your education</option>
-                    <option value="School - Class 9-10">
-                      School - Class 9-10
-                    </option>
-                    <option value="School - Class 11-12">
-                      School - Class 11-12
-                    </option>
-                    <option value="Diploma">Diploma</option>
-                    <option value="Undergraduate">Undergraduate</option>
-                    <option value="Postgraduate">Postgraduate</option>
-                    <option value="Other">Other</option>
+                    <option value="SCHOOL">School</option>
+                    <option value="UNDERGRADUATE">Undergraduate</option>
+                    <option value="POSTGRADUATE">Postgraduate</option>
+                    <option value="OTHER">Other</option>
                   </select>
                 </div>
 
@@ -275,6 +339,7 @@ function StudentProfile() {
                   type="button"
                   className="student-profile-reset-button"
                   onClick={handleReset}
+                  disabled={loading || saving}
                 >
                   <RotateCcw size={17} />
                   Reset
@@ -283,9 +348,10 @@ function StudentProfile() {
                 <button
                   type="submit"
                   className="student-profile-save-button"
+                  disabled={loading || saving}
                 >
                   <Save size={17} />
-                  Save Changes
+                  {saving ? 'Saving…' : 'Save Changes'}
                 </button>
               </div>
             </form>
@@ -293,9 +359,7 @@ function StudentProfile() {
         </div>
 
         <p className="student-profile-demo-note">
-          <strong>Note:</strong> This is currently a frontend demo. Profile
-          information is held in page state and is not stored permanently.
-          Backend integration will connect this form to the database.
+          Your account details and learning preferences are saved securely to TutorRush.
         </p>
       </div>
     </StudentLayout>

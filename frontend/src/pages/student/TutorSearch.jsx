@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -15,105 +15,30 @@ import {
 } from 'lucide-react';
 
 import StudentLayout from '../../layouts/StudentLayout.jsx';
+import { api, errorMessage } from '../../services/api.js';
 
-const sampleTutors = [
-  {
-    id: 1,
-    name: 'Rahul Sharma',
-    subject: 'Mathematics',
-    qualification: 'B.Tech in Computer Science',
-    experience: '3 years of teaching',
-    rating: 4.9,
-    reviews: 42,
-    price: 300,
-    mode: ['Online', 'Offline'],
-    location: 'Lucknow',
-    bio: 'Helps students understand calculus, algebra, and other mathematical concepts through practical examples.',
-    initials: 'RS',
-    color: 'purple',
-    verified: true,
-  },
-  {
-    id: 2,
-    name: 'Priya Verma',
-    subject: 'Physics',
-    qualification: 'M.Sc. in Physics',
-    experience: '4 years of teaching',
-    rating: 4.8,
-    reviews: 36,
-    price: 350,
-    mode: ['Online'],
-    location: 'Lucknow',
-    bio: 'Focuses on building strong physics fundamentals and explaining difficult concepts step by step.',
-    initials: 'PV',
-    color: 'orange',
-    verified: true,
-  },
-  {
-    id: 3,
-    name: 'Aman Singh',
-    subject: 'Programming',
-    qualification: 'B.Tech in Information Technology',
-    experience: '2 years of teaching',
-    rating: 4.7,
-    reviews: 28,
-    price: 400,
-    mode: ['Online', 'Offline'],
-    location: 'Lucknow',
-    bio: 'Teaches programming fundamentals, Java, Python, and problem-solving techniques.',
-    initials: 'AS',
-    color: 'green',
-    verified: true,
-  },
-  {
-    id: 4,
-    name: 'Sneha Gupta',
-    subject: 'Chemistry',
-    qualification: 'M.Sc. in Chemistry',
-    experience: '5 years of teaching',
-    rating: 4.9,
-    reviews: 51,
-    price: 450,
-    mode: ['Online', 'Offline'],
-    location: 'Lucknow',
-    bio: 'Makes organic and inorganic chemistry easier through examples and focused revision sessions.',
-    initials: 'SG',
-    color: 'pink',
-    verified: true,
-  },
-  {
-    id: 5,
-    name: 'Vikram Yadav',
-    subject: 'Computer Science',
-    qualification: 'B.Tech in Computer Science',
-    experience: '3 years of teaching',
-    rating: 4.6,
-    reviews: 24,
-    price: 250,
-    mode: ['Online'],
-    location: 'Lucknow',
-    bio: 'Helps students with data structures, algorithms, databases, and core computer science subjects.',
-    initials: 'VY',
-    color: 'blue',
-    verified: false,
-  },
-  {
-    id: 6,
-    name: 'Neha Mishra',
-    subject: 'English',
-    qualification: 'M.A. in English',
-    experience: '4 years of teaching',
-    rating: 4.8,
-    reviews: 39,
-    price: 300,
-    mode: ['Online', 'Offline'],
-    location: 'Lucknow',
-    bio: 'Supports students with grammar, writing, communication skills, and English literature.',
-    initials: 'NM',
-    color: 'teal',
-    verified: true,
-  },
-];
+const avatarColors = ['purple', 'orange', 'green', 'pink', 'blue', 'teal'];
+
+function toTutorCard(profile, index) {
+  const name = profile.userId?.name || 'Tutor';
+  const subject = profile.expertise?.[0]?.subjectId?.name || 'Subject expert';
+  return {
+    id: profile._id,
+    name,
+    subject,
+    qualification: profile.qualifications?.[0]?.title || 'Qualified tutor',
+    experience: `${profile.experienceYears || 0} years of teaching`,
+    rating: profile.ratingAverage || 0,
+    reviews: profile.reviewCount || 0,
+    price: Math.round((profile.pricing?.hourlyRatePaise || 0) / 100),
+    mode: (profile.teachingModes || []).map(mode => mode === 'ONLINE' ? 'Online' : 'Offline'),
+    location: profile.location?.city || 'Location not specified',
+    bio: profile.bio || 'This tutor has not added an introduction yet.',
+    initials: name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase(),
+    color: avatarColors[index % avatarColors.length],
+    verified: profile.verificationStatus === 'APPROVED',
+  };
+}
 
 function TutorSearch() {
   const [searchParams] = useSearchParams();
@@ -124,9 +49,28 @@ function TutorSearch() {
   const [maximumPrice, setMaximumPrice] = useState('1000');
   const [sortBy, setSortBy] = useState('recommended');
   const [showFilters, setShowFilters] = useState(false);
+  const [tutors, setTutors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function loadTutors() {
+      try {
+        const { data } = await api.get('/tutors', { params: { limit: 100 } });
+        if (active) setTutors(data.profiles.map(toTutorCard));
+      } catch (requestError) {
+        if (active) setLoadError(errorMessage(requestError, 'Unable to load tutors right now.'));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadTutors();
+    return () => { active = false; };
+  }, []);
 
   const filteredTutors = useMemo(() => {
-    let results = sampleTutors.filter((tutor) => {
+    let results = tutors.filter((tutor) => {
       const query = searchText.trim().toLowerCase();
 
       const matchesSearch =
@@ -164,7 +108,7 @@ function TutorSearch() {
     }
 
     return results;
-  }, [
+  }, [tutors,
     searchText,
     subject,
     classMode,
@@ -371,7 +315,9 @@ function TutorSearch() {
             </div>
           </div>
 
-          {filteredTutors.length > 0 ? (
+          {loadError && <div className="auth-error" role="alert">{loadError}</div>}
+
+          {loading ? <div className="tutor-search-empty"><h3>Loading tutors…</h3></div> : filteredTutors.length > 0 ? (
             <div className="tutor-search-results-grid">
               {filteredTutors.map((tutor) => (
                 <article className="tutor-result-card" key={tutor.id}>
@@ -473,9 +419,7 @@ function TutorSearch() {
         </section>
 
         <div className="tutor-search-demo-note">
-          <strong>Demo data:</strong> Tutor profiles, prices, ratings, and
-          verification labels are sample content. Live tutor results will
-          be loaded from the backend after API integration.
+          Tutor results are loaded from approved, active TutorRush profiles.
         </div>
       </div>
     </StudentLayout>
