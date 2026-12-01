@@ -344,56 +344,6 @@ function Qualifications({ embedded = false, profileReady = false }) {
               </section>
             )}
 
-            {!applicationLocked && (
-              <section className="qualification-form-card qualification-application-card">
-                <div className="qualification-card-heading">
-                  <div className="qualification-heading-icon"><BookOpen size={20} /></div>
-                  <div><h2>Teaching application</h2><p>Select the subjects you want to teach.</p></div>
-                </div>
-                {subjects.length ? (
-                  <div className="tutor-subject-options qualification-subject-options">
-                    {subjects.map((subject) => (
-                      <div className="qualification-subject-application" key={subject._id}>
-                        <label className="tutor-subject-option">
-                          <input
-                            type="checkbox"
-                            checked={selectedSubjectIds.includes(subject._id)}
-                            onChange={() => setSelectedSubjectIds((current) =>
-                              current.includes(subject._id)
-                                ? current.filter((id) => id !== subject._id)
-                                : [...current, subject._id]
-                            )}
-                          />
-                          <span>{subject.name}</span>
-                        </label>
-                        {selectedSubjectIds.includes(subject._id) && (
-                          <input
-                            className="qualification-subject-topics"
-                            value={subjectTopics[subject._id] || ''}
-                            onChange={(event) => setSubjectTopics((current) => ({
-                              ...current,
-                              [subject._id]: event.target.value,
-                            }))}
-                            placeholder="Topics you can teach (comma-separated)"
-                            aria-label={`Topics you teach in ${subject.name}`}
-                            required
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p role="status">There are no active catalogue subjects to apply for.</p>
-                )}
-                <p className="qualification-application-help">
-                  Add at least one topic for each selected subject, upload one identity proof, and attach a supporting PDF/JPG/PNG document to every qualification. Admins manually review documents before making a decision.
-                </p>
-                <p className="qualification-application-help">
-                  Your current location pin will be saved as your teaching service area to calculate approximate distance for students. Your exact coordinates are never shown on your public profile. If location access is unavailable, you can still apply using the city entered in your profile.
-                </p>
-              </section>
-            )}
-
           <div className="qualification-grid">
             <section className="qualification-form-card">
               <div className="qualification-card-heading">
@@ -512,6 +462,56 @@ function Qualifications({ embedded = false, profileReady = false }) {
               </div>
             </section>
           </div>
+
+            {!applicationLocked && (
+              <section className="qualification-form-card qualification-application-card">
+                <div className="qualification-card-heading">
+                  <div className="qualification-heading-icon"><BookOpen size={20} /></div>
+                  <div><h2>Teaching application</h2><p>Select the subjects you want to teach.</p></div>
+                </div>
+                {subjects.length ? (
+                  <div className="tutor-subject-options qualification-subject-options">
+                    {subjects.map((subject) => (
+                      <div className="qualification-subject-application" key={subject._id}>
+                        <label className="tutor-subject-option">
+                          <input
+                            type="checkbox"
+                            checked={selectedSubjectIds.includes(subject._id)}
+                            onChange={() => setSelectedSubjectIds((current) =>
+                              current.includes(subject._id)
+                                ? current.filter((id) => id !== subject._id)
+                                : [...current, subject._id]
+                            )}
+                          />
+                          <span>{subject.name}</span>
+                        </label>
+                        {selectedSubjectIds.includes(subject._id) && (
+                          <input
+                            className="qualification-subject-topics"
+                            value={subjectTopics[subject._id] || ''}
+                            onChange={(event) => setSubjectTopics((current) => ({
+                              ...current,
+                              [subject._id]: event.target.value,
+                            }))}
+                            placeholder="Topics you can teach (comma-separated)"
+                            aria-label={`Topics you teach in ${subject.name}`}
+                            required
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p role="status">There are no active catalogue subjects to apply for.</p>
+                )}
+                <p className="qualification-application-help">
+                  Add at least one topic for each selected subject, upload one identity proof, and attach a supporting PDF/JPG/PNG document to every qualification. Admins manually review documents before making a decision.
+                </p>
+                <p className="qualification-application-help">
+                  Your current location pin will be saved as your teaching service area to calculate approximate distance for students. Your exact coordinates are never shown on your public profile. If location access is unavailable, you can still apply using the city entered in your profile.
+                </p>
+              </section>
+            )}
           {!applicationLocked && (
             <section className="qualification-submit-panel" aria-label="Submit tutor application">
               <div>
