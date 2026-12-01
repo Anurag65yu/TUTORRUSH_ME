@@ -20,6 +20,11 @@ const qualificationSchema = new mongoose.Schema(
       min: 1950,
       max: 2100,
     },
+    subject: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
     documentReference: {
       type: String,
       select: false,

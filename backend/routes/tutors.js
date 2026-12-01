@@ -363,6 +363,22 @@ router.post(
     if (!expertise.length) {
       throw new HttpError(400, "Select at least one subject to teach.");
     }
+    const selectedSubjects = await Subject.find({
+      _id: { $in: expertise.map(entry => entry.subjectId) },
+      isActive: true,
+    }).select("name").lean();
+    const selectedSubjectNames = new Set(
+      selectedSubjects.map(subject => subject.name.trim().toLowerCase())
+    );
+    if (tutor.qualifications.some(
+      qualification => !selectedSubjectNames.has(qualification.subject?.trim().toLowerCase())
+    )) {
+      throw new HttpError(
+        400,
+        "Each qualification must support one of the subjects selected for your application."
+      );
+    }
+
     if (expertise.some(entry =>
       !entry.topicIds?.length && !entry.customTopics?.length
     )) {
@@ -373,10 +389,11 @@ router.post(
     }
     if (tutor.qualifications.some(qualification =>
       !qualification.institution?.trim() ||
+      !qualification.subject?.trim() ||
       !Number.isInteger(qualification.year) ||
       !qualification.documentReference
     )) {
-      throw new HttpError(400, "Every qualification must include its institution, passing year, and supporting document.");
+      throw new HttpError(400, "Every qualification must include its teaching subject, institution, passing year, and supporting document.");
     }
 
     tutor.expertise = expertise;

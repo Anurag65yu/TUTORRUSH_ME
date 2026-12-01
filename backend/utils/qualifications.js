@@ -4,6 +4,7 @@ function publicQualification(qualification) {
     title: qualification.title,
     institution: qualification.institution,
     year: qualification.year,
+    subject: qualification.subject,
     hasDocument: Boolean(qualification.documentReference),
     documentName: qualification.documentName,
     documentMimeType: qualification.documentMimeType,

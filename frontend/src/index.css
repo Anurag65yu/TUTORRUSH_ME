@@ -7660,6 +7660,118 @@ img {
 }
 
 
+/* Guided tutor application layout */
+.qualification-page-embedded {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.qualification-step-card {
+  margin: 0;
+}
+
+.qualification-page-embedded .qualification-application-status {
+  margin: 0;
+}
+
+.qualification-add-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+.qualification-add-form .form-group {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.qualification-add-form .qualification-submit {
+  grid-column: 1 / -1;
+  max-width: 320px;
+}
+
+.qualification-list-card-inline {
+  margin-top: 24px;
+  padding: 18px;
+  box-shadow: none;
+  background: #f8fafc;
+}
+
+.qualification-list-card-inline .qualification-card-heading {
+  margin-bottom: 15px;
+}
+
+.qualification-list-card-inline .qualification-card-heading h3 {
+  margin: 0 0 5px;
+  color: var(--text);
+  font-size: 17px;
+}
+
+.qualification-subject-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.qualification-subject-application {
+  grid-template-columns: minmax(140px, 0.75fr) minmax(0, 1.25fr);
+}
+
+.qualification-application-help-card {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f8fafc;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.qualification-application-help-card p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.qualification-step-card .qualification-card-heading {
+  align-items: flex-start;
+}
+
+.qualification-step-card .qualification-eyebrow {
+  margin-bottom: 5px;
+  font-size: 10px;
+}
+
+.qualification-page-embedded .qualification-info {
+  margin-bottom: 0;
+}
+
+@media (max-width: 650px) {
+  .qualification-add-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qualification-add-form .qualification-submit {
+    max-width: none;
+  }
+
+  .qualification-subject-application {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qualification-page-embedded {
+    margin-top: 20px;
+    padding-top: 18px;
+  }
+
+  .qualification-form-card,
+  .qualification-list-card {
+    padding: 18px;
+  }
+}
+
 /* Qualifications Page */
 
 .qualification-page {

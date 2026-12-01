@@ -177,26 +177,49 @@ router.post(
   requireAuth,
   requireVerifiedEmail,
   async (req, res) => {
-    const { title, institution, year } = req.body || {};
+    const { title, institution, year, subject } = req.body || {};
     if (
       typeof title !== "string" || !title.trim() ||
       typeof institution !== "string" || !institution.trim() ||
+      typeof subject !== "string" || !subject.trim() || subject.trim().length > 100 ||
       !Number.isInteger(Number(year)) ||
       Number(year) < 1950 || Number(year) > new Date().getFullYear()
     ) {
-      throw new HttpError(400, "Qualification title, institution, and a valid passing year are required.");
+      throw new HttpError(400, "Qualification title, institution, teaching subject, and a valid passing year are required.");
     }
     const tutor = await findTutorForApplication(req.user.id);
     const qualification = {
       title: title.trim(),
       institution: institution.trim(),
       year: Number(year),
+      subject: subject.trim(),
     };
     tutor.qualifications.push(qualification);
     await tutor.save();
     res.status(201).json({
       qualification: publicQualification(tutor.qualifications.at(-1)),
     });
+  }
+);
+
+router.patch(
+  "/profile/qualifications/:qualificationId",
+  requireAuth,
+  requireVerifiedEmail,
+  async (req, res) => {
+    const qualificationId = idParam(req.params.qualificationId);
+    const subject = req.body?.subject;
+    if (typeof subject !== "string" || !subject.trim() || subject.trim().length > 100) {
+      throw new HttpError(400, "Choose the teaching subject this qualification supports.");
+    }
+    const tutor = await findTutorForApplication(req.user.id);
+    const qualification = tutor.qualifications.id(qualificationId);
+    if (!qualification) {
+      throw new HttpError(404, "Qualification not found.");
+    }
+    qualification.subject = subject.trim();
+    await tutor.save();
+    res.json({ qualification: publicQualification(qualification) });
   }
 );
 
