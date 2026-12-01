@@ -840,7 +840,7 @@ function TutorVerification() {
                         <div>
                           <strong>{qualification.title}</strong>
                           <span>
-                            {[qualification.institution, qualification.year && `Passing year: ${qualification.year}`]
+                            {[qualification.subject && `Supports: ${qualification.subject}`, qualification.institution, qualification.year && `Passing year: ${qualification.year}`]
                               .filter(Boolean)
                               .join(' · ')}
                           </span>
