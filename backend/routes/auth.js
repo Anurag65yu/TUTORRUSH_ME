@@ -7,6 +7,7 @@ import {
   sendVerificationEmail,
 } from "../utils/mail.js";
 import { HttpError, publicUser } from "../utils/http.js";
+import { verifyGoogleIdToken } from "../utils/googleAuth.js";
 import bcrypt from "bcryptjs";
 import express from "express";
 import AuthSession from "../models/AuthSession.js";
@@ -141,9 +142,58 @@ router.post("/login", async (req, res) => {
   }
   const user = await User.findOne({ email: email.trim().toLowerCase() })
     .select("+passwordHash");
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+  if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new HttpError(401, "Email or password is incorrect.");
   }
+  if (user.accountStatus !== "ACTIVE") {
+    throw new HttpError(403, "This account cannot access the service.");
+  }
+
+  user.lastLoginAt = new Date();
+  await user.save();
+  res.json({
+    user: publicUser(user),
+    ...await createSession(user, req.get("user-agent")),
+  });
+});
+
+router.post("/google", async (req, res) => {
+  const { credential, mode = "login", role } = req.body || {};
+  if (!["login", "register"].includes(mode)) {
+    throw new HttpError(400, "mode must be login or register.");
+  }
+  if (mode === "register" && !validRole(role)) {
+    throw new HttpError(400, "role must be STUDENT or TUTOR.");
+  }
+
+  const google = await verifyGoogleIdToken(credential);
+  let user = await User.findOne({ googleSub: google.sub }).select("+googleSub");
+
+  if (!user) {
+    user = await User.findOne({ email: google.email }).select("+googleSub");
+    if (user) {
+      if (user.googleSub && user.googleSub !== google.sub) {
+        throw new HttpError(409, "This email is linked to another Google account.");
+      }
+      user.googleSub = google.sub;
+      user.emailVerified = true;
+      user.emailVerificationTokenHash = undefined;
+      user.emailVerificationExpiresAt = undefined;
+    } else {
+      if (mode === "login") {
+        throw new HttpError(404, "No TutorRush account was found. Create an account first.");
+      }
+      user = await User.create({
+        name: google.name || google.email.split("@")[0],
+        email: google.email,
+        googleSub: google.sub,
+        role,
+        roles: [role],
+        emailVerified: true,
+      });
+    }
+  }
+
   if (user.accountStatus !== "ACTIVE") {
     throw new HttpError(403, "This account cannot access the service.");
   }
