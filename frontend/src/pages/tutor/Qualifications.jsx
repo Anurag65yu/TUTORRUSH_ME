@@ -47,8 +47,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
           /^[6-9]\d{9}$/.test(tutor.userId?.phone || '') &&
           tutor.location?.city?.trim() &&
           tutor.experienceYears >= 0 &&
-          tutor.teachingModes?.length &&
-          tutor.pricing?.hourlyRatePaise > 0
+          tutor.teachingModes?.length
         ));
         setQualifications(tutor?.qualifications || []);
         setIdentityDocument(tutor?.identityDocument || null);
@@ -282,7 +281,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
 
         {!loading && !detailsReady ? (
           <section className="qualification-info">
-            <p>Before applying, save your full name and valid mobile number, city, introduction, experience, rate and teaching mode. You can choose when to accept requests after approval.</p>
+            <p>Before applying, save your personal details, city, professional introduction, experience, and teaching mode. You can choose when to accept requests after approval.</p>
             {!embedded && <div className="tutor-application-actions">
               <Link to="/tutor/profile" className="btn btn-primary">Complete tutor profile</Link>
             </div>}
@@ -291,7 +290,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
           <>
             <section className={`qualification-application-status status-${applicationStatus.toLowerCase()}`} aria-live="polite">
               <strong>Application status: {applicationStatus.replaceAll('_', ' ')}</strong>
-              {applicationStatus === 'DRAFT' && <span>Your profile is separate. Add subjects and qualifications below, then submit this application for review.</span>}
+              {applicationStatus === 'DRAFT' && <span>Your basic details are saved. Complete your qualifications, subjects, topics, and documents below, then submit the application for review.</span>}
               {applicationStatus === 'SUBMITTED' && <span>Your application is with the admin team. Your teaching subjects and documents are locked while it is under review.</span>}
               {applicationStatus === 'INTERVIEW_SCHEDULED' && interview?.scheduledAt && (
                 <span>
@@ -518,7 +517,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
               <div>
                 <h2>Ready to submit?</h2>
                 <p>
-                  Review your profile, identity proof, selected subjects and topics,
+                  Review your personal details, identity proof, selected subjects and topics,
                   and uploaded credentials. You can’t edit these details while your
                   application is being reviewed.
                 </p>
