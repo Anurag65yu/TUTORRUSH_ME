@@ -145,15 +145,19 @@ function Login() {
                 </div>
               )}
 
-              <GoogleAuthButton
-                text="signin_with"
-                onCredential={handleGoogleCredential}
-                onError={setError}
-              />
-              {googleLoading && <p className="auth-helper-note">Signing in with Google…</p>}
-              <div className="auth-divider auth-google-divider">
-                <span>OR CONTINUE WITH EMAIL</span>
-              </div>
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+                <>
+                  <GoogleAuthButton
+                    text="signin_with"
+                    onCredential={handleGoogleCredential}
+                    onError={setError}
+                  />
+                  {googleLoading && <p className="auth-helper-note">Signing in with Google…</p>}
+                  <div className="auth-divider auth-google-divider">
+                    <span>OR CONTINUE WITH EMAIL</span>
+                  </div>
+                </>
+              )}
 
               <form onSubmit={handleSubmit}>
                 <div className="form-group">
