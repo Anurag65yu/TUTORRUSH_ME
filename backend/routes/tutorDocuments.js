@@ -177,20 +177,22 @@ router.post(
   requireAuth,
   requireVerifiedEmail,
   async (req, res) => {
-    const { title, institution, year } = req.body || {};
+    const { title, institution, year, subject } = req.body || {};
     if (
       typeof title !== "string" || !title.trim() ||
       typeof institution !== "string" || !institution.trim() ||
+      typeof subject !== "string" || !subject.trim() || subject.trim().length > 100 ||
       !Number.isInteger(Number(year)) ||
       Number(year) < 1950 || Number(year) > new Date().getFullYear()
     ) {
-      throw new HttpError(400, "Qualification title, institution, and a valid passing year are required.");
+      throw new HttpError(400, "Qualification title, institution, teaching subject, and a valid passing year are required.");
     }
     const tutor = await findTutorForApplication(req.user.id);
     const qualification = {
       title: title.trim(),
       institution: institution.trim(),
       year: Number(year),
+      subject: subject.trim(),
     };
     tutor.qualifications.push(qualification);
     await tutor.save();
