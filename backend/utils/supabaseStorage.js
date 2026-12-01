@@ -53,7 +53,7 @@ async function getProfileAvatarBucket() {
   }
   let bucket = buckets.find(item => item.name === avatarBucketName);
   if (!bucket) {
-    const { data, error } = await client.storage.createBucket(avatarBucketName, {
+    const { error } = await client.storage.createBucket(avatarBucketName, {
       public: true,
       fileSizeLimit: 2 * 1024 * 1024,
       allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
@@ -62,9 +62,11 @@ async function getProfileAvatarBucket() {
       console.error("Unable to create profile photo storage bucket.");
       throw new HttpError(503, "Profile photo storage is not configured.");
     }
-    bucket = data || buckets.find(item => item.name === avatarBucketName);
+    const { data: refreshedBuckets, error: refreshError } = await client.storage.listBuckets();
+    if (refreshError) throw new HttpError(503, "Profile photo storage is unavailable.");
+    bucket = refreshedBuckets.find(item => item.name === avatarBucketName);
   }
-  if (bucket && !bucket.public) {
+  if (!bucket || !bucket.public) {
     throw new HttpError(503, "Profile photo storage bucket must allow public image reads.");
   }
   return { client, bucketName: avatarBucketName };
