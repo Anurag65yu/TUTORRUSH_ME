@@ -16,6 +16,7 @@ import DeleteAccountButton from '../../components/DeleteAccountButton.jsx';
 import ChangePasswordForm from '../../components/ChangePasswordForm.jsx';
 import AuthContext from '../../context/AuthContext.jsx';
 import { api, clearSession, errorMessage } from '../../services/api.js';
+import ProfileAvatar from '../../components/ProfileAvatar.jsx';
 
 const initialProfile = {
   fullName: '',
@@ -314,6 +315,14 @@ function TutorProfileForm({ applicationMode = false }) {
             </div>
           </div>
         </div>
+
+        <section className="tutor-profile-photo-row" aria-label="Optional profile photo">
+          <ProfileAvatar user={auth.user} className="tutor-profile-photo" editable />
+          <div>
+            <strong>Profile photo</strong>
+            <p>Optional. Add a clear photo so students can recognize you after your tutor profile is approved.</p>
+          </div>
+        </section>
 
         {notice && (
           <div className="tutor-form-notice" role="status">

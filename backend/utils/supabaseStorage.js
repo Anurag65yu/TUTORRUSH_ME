@@ -42,6 +42,36 @@ async function getPrivateDocumentsBucket() {
   return { client, bucketName };
 }
 
+
+const avatarBucketName = "tutorrush-profile-avatars";
+
+async function getProfileAvatarBucket() {
+  const client = getStorageClient();
+  const { data: buckets, error: listError } = await client.storage.listBuckets();
+  if (listError) {
+    throw new HttpError(503, "Profile photo storage is unavailable.");
+  }
+  let bucket = buckets.find(item => item.name === avatarBucketName);
+  if (!bucket) {
+    const { error } = await client.storage.createBucket(avatarBucketName, {
+      public: true,
+      fileSizeLimit: 2 * 1024 * 1024,
+      allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    });
+    if (error && error.statusCode !== "409") {
+      console.error("Unable to create profile photo storage bucket.");
+      throw new HttpError(503, "Profile photo storage is not configured.");
+    }
+    const { data: refreshedBuckets, error: refreshError } = await client.storage.listBuckets();
+    if (refreshError) throw new HttpError(503, "Profile photo storage is unavailable.");
+    bucket = refreshedBuckets.find(item => item.name === avatarBucketName);
+  }
+  if (!bucket || !bucket.public) {
+    throw new HttpError(503, "Profile photo storage bucket must allow public image reads.");
+  }
+  return { client, bucketName: avatarBucketName };
+}
+
 async function ensurePrivateDocumentsBucket() {
   const client = getStorageClient();
   const { data: buckets, error: listError } = await client.storage.listBuckets();
@@ -80,4 +110,5 @@ export {
   bucketName,
   ensurePrivateDocumentsBucket,
   getPrivateDocumentsBucket,
+  getProfileAvatarBucket,
 };

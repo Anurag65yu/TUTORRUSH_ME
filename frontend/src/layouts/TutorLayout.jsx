@@ -15,6 +15,7 @@ import {
 import AuthContext from '../context/AuthContext.jsx';
 import { api, errorMessage } from '../services/api.js';
 import CurrentLocationIndicator from '../components/CurrentLocationIndicator.jsx';
+import ProfileAvatar from '../components/ProfileAvatar.jsx';
 
 function TutorLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -178,9 +179,14 @@ function TutorLayout({ children }) {
 
           <div className="tutor-topbar-actions">
             <CurrentLocationIndicator audience="tutor" />
-            <div className="tutor-topbar-avatar" title="Tutor">
-              <GraduationCap size={22} />
-            </div>
+            <Link
+              to={applicationStatus === "APPROVED" ? "/tutor/profile" : applicationStatus === "DRAFT" ? "/tutor/application" : "/tutor/dashboard"}
+              className="tutor-topbar-avatar-link"
+              aria-label="Open your tutor profile"
+              title="My Tutor Profile"
+            >
+              <ProfileAvatar user={auth.user} className="tutor-topbar-avatar" />
+            </Link>
           </div>
         </header>
 

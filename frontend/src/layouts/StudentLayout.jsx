@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import AuthContext from '../context/AuthContext.jsx';
 import CurrentLocationIndicator from '../components/CurrentLocationIndicator.jsx';
+import ProfileAvatar from '../components/ProfileAvatar.jsx';
 
 function StudentLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -130,9 +131,9 @@ function StudentLayout({ children }) {
 
           <div className="student-topbar-actions">
             <CurrentLocationIndicator audience="student" />
-            <div className="student-topbar-avatar" title="Student">
-              <UserRound size={22} />
-            </div>
+            <Link to="/student/profile" className="student-topbar-avatar-link" aria-label="Open your student profile" title="My Profile">
+              <ProfileAvatar user={auth.user} className="student-topbar-avatar" />
+            </Link>
           </div>
         </header>
 
