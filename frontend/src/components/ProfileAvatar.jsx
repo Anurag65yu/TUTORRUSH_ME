@@ -51,6 +51,18 @@ function ProfileAvatar({ user, className = '', editable = false, initials }) {
   };
 
   const photo = user?.avatarUrl;
+  const handleRemove = async () => {
+    setUploading(true);
+    setError('');
+    try {
+      const { data } = await api.delete('/auth/avatar');
+      auth?.setUser?.(data.user);
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to remove your profile photo.'));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   if (!editable) {
     return (
@@ -82,7 +94,12 @@ function ProfileAvatar({ user, className = '', editable = false, initials }) {
         hidden
         onChange={handleSelect}
       />
-      {uploading && <small className="profile-avatar-feedback" role="status">Uploading photo…</small>}
+      {uploading && <small className="profile-avatar-feedback" role="status">{photo ? 'Updating photo…' : 'Uploading photo…'}</small>}
+      {user?.hasCustomAvatar && (
+        <button type="button" className="profile-avatar-remove" onClick={handleRemove} disabled={uploading}>
+          Remove photo
+        </button>
+      )}
       {error && <small className="profile-avatar-error" role="alert">{error}</small>}
     </div>
   );
