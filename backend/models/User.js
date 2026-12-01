@@ -29,6 +29,8 @@ const userSchema = new mongoose.Schema(
     googleSub: {
       type: String,
       trim: true,
+      unique: true,
+      sparse: true,
       select: false,
     },
 
