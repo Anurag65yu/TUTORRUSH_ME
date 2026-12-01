@@ -1,12 +1,15 @@
 import { razorpayClient } from "./razorpay.js";
 import { HttpError } from "../utils/http.js";
 import mongoose from "mongoose";
-import Booking from "../models/Booking.js";
+import Appointment from "../models/Appointment.js";
 import Notification from "../models/Notification.js";
 import Payment from "../models/Payment.js";
 import Session from "../models/Session.js";
 import Student from "../models/Student.js";
 import Tutor from "../models/Tutor.js";
+import {
+  appointmentCompletionPolicy,
+} from "./appointmentLifecycle.js";
 
 async function confirmCapturedPayment(payment, providerPaymentId) {
   const dbSession = await mongoose.startSession();
@@ -36,27 +39,34 @@ async function confirmCapturedPayment(payment, providerPaymentId) {
         throw new HttpError(409, "Payment is not eligible for confirmation.");
       }
 
-      const booking = await Booking.findById(currentPayment.bookingId)
+      const appointment = await Appointment.findById(currentPayment.appointmentId)
         .session(dbSession);
+      const session = appointment
+        ? await Session.findOne({ appointmentId: appointment._id }).session(dbSession)
+        : null;
       if (
-        booking &&
-        (
-          currentPayment.amountPaise !== booking.amountPaise ||
-          currentPayment.currency !== booking.currency
-        )
+        !appointment ||
+        !session ||
+        session.status !== "COMPLETED" ||
+        !Number.isSafeInteger(session.finalAmountPaise) ||
+        currentPayment.amountPaise !== session.finalAmountPaise ||
+        currentPayment.currency !== appointment.currency
       ) {
-        throw new HttpError(409, "Payment amount or currency does not match booking.");
+        throw new HttpError(409, "Payment amount or currency does not match the completed session.");
       }
 
       currentPayment.providerPaymentId = providerPaymentId;
       currentPayment.providerSignatureVerified = true;
       currentPayment.verifiedAt = new Date();
-      if (!booking || booking.status !== "ACCEPTED") {
+      if (
+        !["SESSION_COMPLETED", "COMPLETED"].includes(appointment.status) ||
+        appointment.paymentStatus === "PAID"
+      ) {
         currentPayment.status = "REFUND_PENDING";
         await currentPayment.save({ session: dbSession });
-        if (booking) {
-          booking.paymentStatus = "REFUND_PENDING";
-          await booking.save({ session: dbSession });
+        if (appointment.paymentStatus !== "PAID") {
+          appointment.paymentStatus = "REFUND_PENDING";
+          await appointment.save({ session: dbSession });
         }
         result = { refundPending: true, payment: currentPayment };
         return;
@@ -64,59 +74,42 @@ async function confirmCapturedPayment(payment, providerPaymentId) {
 
       currentPayment.status = "SUCCESS";
       await currentPayment.save({ session: dbSession });
+      appointment.status = appointment.status === "SESSION_COMPLETED"
+        ? "COMPLETED"
+        : appointment.status;
+      appointment.paymentStatus = "PAID";
+      if (appointment.status === "COMPLETED" && appointmentCompletionPolicy === "PAYMENT_REQUIRED") {
+        appointment.completedAt = session.actualEnd;
+      }
+      await appointment.save({ session: dbSession });
 
-      const createdSession = await Session.create(
-        [{
-          bookingId: booking._id,
-          studentId: booking.studentId,
-          tutorId: booking.tutorId,
-          teachingMode: booking.teachingMode,
-          scheduledStart: booking.scheduledStart,
-          scheduledEnd: booking.scheduledEnd,
-          location: booking.location
-            ? {
-              city: booking.location.city,
-              state: booking.location.state,
-              country: booking.location.country,
-              address: booking.location.address,
-            }
-            : undefined,
-        }],
-        { session: dbSession }
-      );
-      booking.status = "CONFIRMED";
-      booking.paymentStatus = "PAID";
-      booking.confirmedAt = new Date();
-      booking.sessionId = createdSession[0]._id;
-      await booking.save({ session: dbSession });
-
-      const student = await Student.findById(booking.studentId).session(dbSession);
-      const tutor = await Tutor.findById(booking.tutorId).session(dbSession);
+      const student = await Student.findById(appointment.studentId).session(dbSession);
+      const tutor = await Tutor.findById(appointment.tutorId).session(dbSession);
       if (!student || !tutor) {
-        throw new HttpError(409, "Booking participant profiles are missing.");
+        throw new HttpError(409, "Appointment participant profiles are missing.");
       }
       await Notification.create(
         [
           {
             userId: student.userId,
-            type: "BOOKING_CONFIRMED",
-            title: "Booking confirmed",
-            message: "Payment was verified and your tutoring session is confirmed.",
-            relatedEntityType: "BOOKING",
-            relatedEntityId: booking._id,
+            type: "APPOINTMENT_CONFIRMED",
+            title: "Session payment received",
+            message: "Payment was verified. Your completed tutoring session is now paid.",
+            relatedEntityType: "APPOINTMENT",
+            relatedEntityId: appointment._id,
           },
           {
             userId: tutor.userId,
-            type: "BOOKING_CONFIRMED",
-            title: "Booking confirmed",
-            message: "The student completed payment for the tutoring session.",
-            relatedEntityType: "BOOKING",
-            relatedEntityId: booking._id,
+            type: "APPOINTMENT_CONFIRMED",
+            title: "Student payment received",
+            message: "The student paid the final tutoring session amount.",
+            relatedEntityType: "APPOINTMENT",
+            relatedEntityId: appointment._id,
           },
         ],
         { session: dbSession }
       );
-      result = { alreadyConfirmed: false, booking, session: createdSession[0] };
+      result = { alreadyConfirmed: false, appointment, session };
     });
   } finally {
     await dbSession.endSession();
@@ -169,7 +162,7 @@ async function startRefund(payment, refundAmountPaise = payment.amountPaise) {
       reservedPayment.providerPaymentId,
       {
         amount: refundAmountPaise,
-        notes: { bookingId: reservedPayment.bookingId.toString() },
+        notes: { appointmentId: reservedPayment.appointmentId.toString() },
       }
     );
   } catch (error) {

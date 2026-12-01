@@ -1,10 +1,41 @@
 import mongoose from "mongoose";
 
+const sessionActivitySchema = new mongoose.Schema(
+  {
+    type: {
+      type: String,
+      enum: [
+        "SESSION_STARTED",
+        "MEETING_LINK_OPENED",
+        "SESSION_END_REQUESTED",
+        "SESSION_END_REQUEST_DECLINED",
+        "SESSION_ENDED",
+      ],
+      required: true,
+    },
+    actorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    actorRole: {
+      type: String,
+      enum: ["STUDENT", "TUTOR", "ADMIN"],
+      required: true,
+    },
+    occurredAt: {
+      type: Date,
+      required: true,
+    },
+  },
+  { _id: false }
+);
+
 const sessionSchema = new mongoose.Schema(
   {
-    bookingId: {
+    appointmentId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Booking",
+      ref: "Appointment",
       required: true,
       unique: true,
     },
@@ -51,6 +82,43 @@ const sessionSchema = new mongoose.Schema(
 
     actualStart: Date,
     actualEnd: Date,
+    startedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+    startedByRole: {
+      type: String,
+      enum: ["STUDENT", "TUTOR"],
+    },
+    endedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+    endedByRole: {
+      type: String,
+      enum: ["STUDENT", "TUTOR"],
+    },
+    activity: {
+      type: [sessionActivitySchema],
+      default: [],
+    },
+    studentEndRequestStatus: {
+      type: String,
+      enum: ["NONE", "PENDING", "DECLINED", "CONFIRMED"],
+      default: "NONE",
+    },
+    studentEndRequestedAt: Date,
+    studentEndRespondedAt: Date,
+    billableDurationMs: {
+      type: Number,
+      min: 1,
+      validate: Number.isSafeInteger,
+    },
+    finalAmountPaise: {
+      type: Number,
+      min: 1,
+      validate: Number.isSafeInteger,
+    },
 
     location: {
       city: String,

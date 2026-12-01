@@ -19,8 +19,7 @@ function Login() {
   const location = useLocation();
   const [formData, setFormData] = useState({
     email: '',
-    password: '',
-    role: 'student'
+    password: ''
   });
 
   const [showPassword, setShowPassword] = useState(false);
@@ -54,16 +53,14 @@ function Login() {
         email: formData.email.trim(),
         password: formData.password,
       });
-      const requestedRole = formData.role.toUpperCase();
       const roles = user.roles?.length ? user.roles : [user.role];
       const requestedPath = location.state?.from?.pathname;
-      const defaultPath = roles.includes(requestedRole)
-        ? `/${formData.role}/dashboard`
-        : roles.includes('ADMIN')
-          ? '/admin/dashboard'
-          : roles.includes('TUTOR')
-            ? '/tutor/dashboard'
-            : '/student/dashboard';
+      const defaultPath = roles.includes('ADMIN')
+        ? '/admin/dashboard'
+        : (user.role === 'TUTOR' ||
+          (roles.includes('TUTOR') && !roles.includes('STUDENT')))
+          ? '/tutor/dashboard'
+          : '/student/dashboard';
 
       navigate(requestedPath || defaultPath, { replace: true });
     } catch (requestError) {
@@ -131,20 +128,6 @@ function Login() {
               )}
 
               <form onSubmit={handleSubmit}>
-                <div className="form-group">
-                  <label htmlFor="login-role">Login as</label>
-                  <select
-                    id="login-role"
-                    name="role"
-                    value={formData.role}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="student">Student</option>
-                    <option value="tutor">Tutor</option>
-                  </select>
-                </div>
-
                 <div className="form-group">
                   <label htmlFor="login-email">Email Address</label>
 
@@ -215,8 +198,8 @@ function Login() {
                 <Link to="/register">Create an account</Link>
               </p>
 
-              <p className="auth-demo-note">
-                Sign in with the role assigned to your TutorRush account.
+              <p className="auth-helper-note">
+                You’ll be taken to the portal assigned to your account.
               </p>
             </div>
           </div>

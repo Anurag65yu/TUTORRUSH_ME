@@ -2,7 +2,7 @@ import { confirmCapturedPayment } from "../services/payments.js";
 import { verifyWebhookSignature } from "../services/razorpay.js";
 import mongoose from "mongoose";
 import Payment from "../models/Payment.js";
-import Booking from "../models/Booking.js";
+import Appointment from "../models/Appointment.js";
 import Notification from "../models/Notification.js";
 import Student from "../models/Student.js";
 import Tutor from "../models/Tutor.js";
@@ -48,18 +48,18 @@ async function handler(req, res, next) {
           payment.failureMessage = "Payment was declined by the provider.";
           await payment.save({ session: dbSession });
 
-          const booking = await Booking.findById(payment.bookingId)
+          const appointment = await Appointment.findById(payment.appointmentId)
             .session(dbSession);
-          if (booking && booking.paymentStatus !== "PAID") {
-            booking.paymentStatus = "FAILED";
-            await booking.save({ session: dbSession });
+          if (appointment && appointment.paymentStatus !== "PAID") {
+            appointment.paymentStatus = "FAILED";
+            await appointment.save({ session: dbSession });
           }
           await Notification.create(
             [{
               userId: payment.payerId,
               type: "PAYMENT_EVENT",
               title: "Payment failed",
-              message: "The payment for your booking was not completed.",
+              message: "The payment for your appointment was not completed.",
               relatedEntityType: "PAYMENT",
               relatedEntityId: payment._id,
             }],
@@ -87,18 +87,18 @@ async function handler(req, res, next) {
             payment.refundedAt = new Date();
             await payment.save({ session: dbSession });
 
-            const booking = await Booking.findById(payment.bookingId)
+            const appointment = await Appointment.findById(payment.appointmentId)
               .session(dbSession);
-            if (!booking) return;
-            booking.paymentStatus = "REFUNDED";
-            await booking.save({ session: dbSession });
+            if (!appointment) return;
+            appointment.paymentStatus = "REFUNDED";
+            await appointment.save({ session: dbSession });
 
-            const student = await Student.findById(booking.studentId)
+            const student = await Student.findById(appointment.studentId)
               .session(dbSession);
-            const tutor = await Tutor.findById(booking.tutorId)
+            const tutor = await Tutor.findById(appointment.tutorId)
               .session(dbSession);
             if (!student || !tutor) {
-              throw new Error("Booking participant profiles are missing.");
+              throw new Error("Appointment participant profiles are missing.");
             }
             await Notification.create(
               [
@@ -106,15 +106,15 @@ async function handler(req, res, next) {
                   userId: student.userId,
                   type: "PAYMENT_EVENT",
                   title: "Payment refunded",
-                  message: "The payment refund for your cancelled booking was processed.",
+                  message: "The payment refund for your cancelled appointment was processed.",
                   relatedEntityType: "PAYMENT",
                   relatedEntityId: payment._id,
                 },
                 {
                   userId: tutor.userId,
                   type: "PAYMENT_EVENT",
-                  title: "Booking payment refunded",
-                  message: "The payment refund for the cancelled booking was processed.",
+                  title: "Appointment payment refunded",
+                  message: "The payment refund for the cancelled appointment was processed.",
                   relatedEntityType: "PAYMENT",
                   relatedEntityId: payment._id,
                 },

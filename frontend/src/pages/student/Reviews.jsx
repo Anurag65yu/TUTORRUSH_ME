@@ -1,48 +1,52 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Star,
   MessageSquareText,
-  Pencil,
-  Trash2,
   Send,
   UserRound,
-  ThumbsUp
 } from 'lucide-react';
 import StudentLayout from '../../layouts/StudentLayout.jsx';
-
-const initialReviews = [
-  {
-    id: 1,
-    tutorName: 'Rahul Verma',
-    subject: 'Computer Science',
-    topic: 'Data Structures',
-    rating: 5,
-    comment:
-      'The tutor explained data structures clearly with practical examples. The session was very helpful.',
-    date: '2026-10-05'
-  },
-  {
-    id: 2,
-    tutorName: 'Priya Sharma',
-    subject: 'Mathematics',
-    topic: 'Calculus',
-    rating: 4,
-    comment:
-      'Good teaching approach. Difficult concepts were explained step by step.',
-    date: '2026-09-20'
-  }
-];
+import { api, errorMessage } from '../../services/api.js';
 
 function Reviews() {
-  const [reviews, setReviews] = useState(initialReviews);
+  const location = useLocation();
+  const [reviews, setReviews] = useState([]);
+  const [appointments, setAppointments] = useState([]);
   const [rating, setRating] = useState(5);
-  const [tutorName, setTutorName] = useState('');
-  const [subject, setSubject] = useState('');
-  const [topic, setTopic] = useState('');
+  const [appointmentId, setAppointmentId] = useState(location.state?.appointmentId || '');
   const [comment, setComment] = useState('');
-  const [editingId, setEditingId] = useState(null);
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get('/reviews/mine'),
+      api.get('/appointments', { params: { status: 'COMPLETED', limit: 100 } }),
+    ])
+      .then(([reviewsResponse, appointmentsResponse]) => {
+        if (!active) return;
+        setReviews(reviewsResponse.data.reviews.map((review) => ({
+          id: review._id,
+          appointmentId: review.appointmentId?._id,
+          tutorName: review.tutorId?.userId?.name || 'Tutor',
+          rating: review.rating,
+          comment: review.comment,
+          date: review.createdAt,
+        })));
+        setAppointments(appointmentsResponse.data.appointments);
+      })
+      .catch((requestError) => {
+        if (active) setError(errorMessage(requestError, 'Unable to load your reviews.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const averageRating = reviews.length
     ? (
@@ -52,84 +56,33 @@ function Reviews() {
     : '0.0';
 
   const resetForm = () => {
-    setTutorName('');
-    setSubject('');
-    setTopic('');
+    setAppointmentId('');
     setRating(5);
     setComment('');
-    setEditingId(null);
   };
 
-  const handleSubmit = (event) => {
+  const reviewedAppointmentIds = new Set(reviews.map((review) => String(review.appointmentId)));
+  const reviewableAppointments = appointments.filter((appointment) => !reviewedAppointmentIds.has(String(appointment._id)));
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
-
-    if (!tutorName.trim() || !subject.trim() || !comment.trim()) {
-      setNotice('Please fill in the tutor name, subject, and review.');
-      return;
-    }
-
-    if (editingId !== null) {
-      setReviews((current) =>
-        current.map((review) =>
-          review.id === editingId
-            ? {
-                ...review,
-                tutorName: tutorName.trim(),
-                subject: subject.trim(),
-                topic: topic.trim() || subject.trim(),
-                rating,
-                comment: comment.trim()
-              }
-            : review
-        )
-      );
-
-      setNotice('Your review has been updated in this demo.');
-    } else {
-      const newReview = {
-        id: Date.now(),
-        tutorName: tutorName.trim(),
-        subject: subject.trim(),
-        topic: topic.trim() || subject.trim(),
-        rating,
-        comment: comment.trim(),
-        date: new Date().toISOString().slice(0, 10)
-      };
-
-      setReviews((current) => [newReview, ...current]);
-      setNotice('Your review has been added in this demo.');
-    }
-
-    resetForm();
-  };
-
-  const handleEdit = (review) => {
-    setEditingId(review.id);
-    setTutorName(review.tutorName);
-    setSubject(review.subject);
-    setTopic(review.topic);
-    setRating(review.rating);
-    setComment(review.comment);
-    setNotice('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleDelete = (reviewId) => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this review?'
-    );
-
-    if (!confirmed) return;
-
-    setReviews((current) =>
-      current.filter((review) => review.id !== reviewId)
-    );
-
-    if (editingId === reviewId) {
+    try {
+      await api.post('/reviews', { appointmentId, rating, comment: comment.trim() });
+      const { data } = await api.get('/reviews/mine');
+      setReviews(data.reviews.map((review) => ({
+        id: review._id,
+        appointmentId: review.appointmentId?._id,
+        tutorName: review.tutorId?.userId?.name || 'Tutor',
+        rating: review.rating,
+        comment: review.comment,
+        date: review.createdAt,
+      })));
+      setError('');
+      setNotice('Your review has been submitted.');
       resetForm();
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to submit your review.'));
     }
-
-    setNotice('Review deleted from this demo.');
   };
 
   const renderStars = (value, interactive = false, onSelect = () => {}) => (
@@ -180,6 +133,7 @@ function Reviews() {
             </button>
           </div>
         )}
+        {error && <div className="reviews-notice" role="alert">{error}</div>}
 
         <div className="reviews-overview-grid">
           <div className="card reviews-overview-card">
@@ -205,46 +159,24 @@ function Reviews() {
 
         <section className="card review-form-card">
           <div className="review-section-heading">
-            <h2>{editingId !== null ? 'Edit your review' : 'Write a review'}</h2>
+            <h2>Write a review</h2>
             <p>Tell other students about your learning experience.</p>
           </div>
 
           <form onSubmit={handleSubmit}>
-            <div className="review-form-grid">
-              <div className="form-group">
-                <label htmlFor="reviewTutorName">Tutor name</label>
-                <input
-                  id="reviewTutorName"
-                  type="text"
-                  value={tutorName}
-                  onChange={(event) => setTutorName(event.target.value)}
-                  placeholder="Enter tutor's name"
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="reviewSubject">Subject</label>
-                <input
-                  id="reviewSubject"
-                  type="text"
-                  value={subject}
-                  onChange={(event) => setSubject(event.target.value)}
-                  placeholder="e.g. Mathematics"
-                  required
-                />
-              </div>
-
-              <div className="form-group review-topic-field">
-                <label htmlFor="reviewTopic">Topic learned</label>
-                <input
-                  id="reviewTopic"
-                  type="text"
-                  value={topic}
-                  onChange={(event) => setTopic(event.target.value)}
-                  placeholder="e.g. Calculus"
-                />
-              </div>
+            <div className="form-group">
+              <label htmlFor="reviewAppointment">Completed appointment</label>
+              <select id="reviewAppointment" value={appointmentId} onChange={(event) => setAppointmentId(event.target.value)} required>
+                <option value="">Select a completed appointment</option>
+                {reviewableAppointments.map((appointment) => (
+                  <option key={appointment._id} value={appointment._id}>
+                    {appointment.tutorId?.userId?.name || 'Tutor'} — {new Date(appointment.scheduledStart).toLocaleDateString('en-IN')}
+                  </option>
+                ))}
+              </select>
+              {!loading && reviewableAppointments.length === 0 && (
+                <small>Only completed appointments without a review can be reviewed.</small>
+              )}
             </div>
 
             <div className="review-rating-field">
@@ -280,20 +212,10 @@ function Reviews() {
             </div>
 
             <div className="review-form-actions">
-              <button className="btn btn-primary" type="submit">
+              <button className="btn btn-primary" type="submit" disabled={loading || !reviewableAppointments.length}>
                 <Send size={17} />
-                {editingId !== null ? 'Update review' : 'Submit review'}
+                Submit review
               </button>
-
-              {editingId !== null && (
-                <button
-                  className="btn btn-outline"
-                  type="button"
-                  onClick={resetForm}
-                >
-                  Cancel editing
-                </button>
-              )}
             </div>
           </form>
         </section>
@@ -304,7 +226,9 @@ function Reviews() {
             <p>Reviews you have submitted for your tutors.</p>
           </div>
 
-          {reviews.length > 0 ? (
+          {loading ? (
+            <div className="card reviews-empty-state"><p>Loading reviews...</p></div>
+          ) : reviews.length > 0 ? (
             <div className="student-reviews-list">
               {reviews.map((review) => (
                 <article className="card student-review-card" key={review.id}>
@@ -315,13 +239,10 @@ function Reviews() {
 
                     <div className="review-tutor-details">
                       <h3>{review.tutorName}</h3>
-                      <p>{review.subject} · {review.topic}</p>
                     </div>
 
                     <span className="review-date">
-                      {new Date(
-                        `${review.date}T00:00:00`
-                      ).toLocaleDateString('en-IN', {
+                      {new Date(review.date).toLocaleDateString('en-IN', {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric'
@@ -336,30 +257,6 @@ function Reviews() {
 
                   <p className="student-review-comment">{review.comment}</p>
 
-                  <div className="student-review-actions">
-                    <button
-                      type="button"
-                      className="review-edit-action"
-                      onClick={() => handleEdit(review)}
-                    >
-                      <Pencil size={15} />
-                      Edit
-                    </button>
-
-                    <button
-                      type="button"
-                      className="review-delete-action"
-                      onClick={() => handleDelete(review.id)}
-                    >
-                      <Trash2 size={15} />
-                      Delete
-                    </button>
-
-                    <span className="review-helpful-note">
-                      <ThumbsUp size={14} />
-                      Your feedback matters
-                    </span>
-                  </div>
                 </article>
               ))}
             </div>
@@ -372,10 +269,6 @@ function Reviews() {
           )}
         </section>
 
-        <p className="reviews-demo-note">
-          Demo only: reviews are stored in page state and will reset when the
-          page is refreshed. Backend integration will be added later.
-        </p>
       </div>
     </StudentLayout>
   );

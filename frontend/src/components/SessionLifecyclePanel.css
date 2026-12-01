@@ -1,0 +1,337 @@
+.session-lifecycle-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #d7e0ec;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.session-lifecycle-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #1d4ed8;
+}
+
+.session-lifecycle-heading h3 {
+  margin: 0 0 4px;
+  color: #172033;
+  font-size: 1rem;
+}
+
+.session-lifecycle-heading p,
+.session-lifecycle-muted,
+.session-meeting p,
+.session-live-state p,
+.session-final-payment p {
+  margin: 0;
+  color: #526074;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.session-lifecycle-times {
+  display: grid;
+  gap: 4px;
+}
+
+.session-lifecycle-times p {
+  margin: 0;
+  color: #526074;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.session-activity {
+  padding-top: 10px;
+  border-top: 1px solid #dce4ee;
+  color: #354154;
+  font-size: 0.88rem;
+}
+
+.session-activity summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.session-activity ol {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding-left: 20px;
+}
+
+.session-activity li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.session-activity time {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.session-meeting,
+.session-final-payment,
+.session-demo-payment {
+  display: grid;
+  gap: 10px;
+}
+
+.session-meeting > p:first-child,
+.session-live-state > p,
+.session-final-payment .session-lifecycle-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.session-meeting form {
+  display: grid;
+  gap: 8px;
+}
+
+.session-meeting label {
+  color: #354154;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.session-meeting input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #bdc8d8;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.session-meeting button,
+.session-lifecycle-primary,
+.session-demo-payment button {
+  justify-self: start;
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: #174ea6;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.session-meeting button:disabled,
+.session-lifecycle-primary:disabled,
+.session-demo-payment button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.session-meeting-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  color: #174ea6;
+  font-weight: 600;
+}
+
+.session-live-state,
+.session-final-payment {
+  padding-top: 4px;
+  border-top: 1px solid #dce4ee;
+}
+
+.session-end-request,
+.session-student-end-request,
+.session-rating-form,
+.session-rating-submitted {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+}
+
+.session-end-request {
+  padding: 12px;
+  border: 1px solid #f5c27a;
+  border-radius: 9px;
+  background: #fffaf0;
+}
+
+.session-end-request > strong,
+.session-rating-form > label,
+.session-rating-submitted > span:first-child {
+  color: #23324a;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.session-end-request > p {
+  margin: 0;
+  color: #526074;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.session-end-request > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-end-request-decline {
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid #bdc8d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.session-rating-form {
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid #dce4ee;
+}
+
+.session-rating-options {
+  display: flex;
+  gap: 3px;
+}
+
+.session-rating-options button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.session-rating-options button.selected {
+  color: #d97706;
+}
+
+.session-rating-options button:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 1px;
+}
+
+.session-rating-form input {
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #bdc8d8;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.session-rating-form > button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #174ea6;
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.session-rating-form > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.session-rating-submitted {
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid #dce4ee;
+}
+
+.session-rating-submitted > strong {
+  color: #92400e;
+  font-size: 0.85rem;
+}
+
+.session-rating-stars {
+  color: #d97706;
+  letter-spacing: 2px;
+}
+
+.session-final-payment strong {
+  color: #14213d;
+  font-size: 1.1rem;
+}
+
+.session-demo-payment {
+  padding: 12px;
+  border: 1px dashed #bdc8d8;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.session-demo-payment p {
+  color: #334155;
+}
+
+.session-demo-payment .session-demo-failure {
+  background: #7f1d1d;
+}
+
+.session-lifecycle-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 0.9rem;
+}
+
+.session-lifecycle-notice {
+  margin: 0;
+  color: #067647;
+  font-size: 0.9rem;
+}
+
+.session-lifecycle-loading {
+  margin: 12px 0 0;
+  color: #526074;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 560px) {
+  .session-lifecycle-panel {
+    padding: 13px;
+  }
+
+  .session-meeting button,
+  .session-lifecycle-primary,
+  .session-demo-payment button,
+  .session-rating-form > button {
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  .session-end-request > div {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .session-end-request > div button {
+    width: 100%;
+  }
+}

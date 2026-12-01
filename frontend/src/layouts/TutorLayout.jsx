@@ -1,10 +1,9 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
   LayoutDashboard,
   UserRound,
-  FileCheck,
   CalendarClock,
   IndianRupee,
   ClipboardList,
@@ -14,13 +13,34 @@ import {
   Home
 } from 'lucide-react';
 import AuthContext from '../context/AuthContext.jsx';
+import { api, errorMessage } from '../services/api.js';
+import CurrentLocationIndicator from '../components/CurrentLocationIndicator.jsx';
 
 function TutorLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const auth = useContext(AuthContext);
+  const [applicationStatus, setApplicationStatus] = useState('LOADING');
+  const [profileError, setProfileError] = useState('');
 
-  const navItems = [
+  useEffect(() => {
+    let active = true;
+    api.get('/tutors/profile')
+      .then(({ data }) => {
+        if (active) {
+          setApplicationStatus(data.profile?.applicationStatus || 'DRAFT');
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setProfileError(errorMessage(requestError, 'Unable to load tutor access.'));
+          setApplicationStatus('ERROR');
+        }
+      });
+    return () => { active = false; };
+  }, []);
+
+  const activeTutorItems = [
     {
       label: 'Dashboard',
       path: '/tutor/dashboard',
@@ -32,12 +52,7 @@ function TutorLayout({ children }) {
       icon: UserRound
     },
     {
-      label: 'Qualifications',
-      path: '/tutor/qualifications',
-      icon: FileCheck
-    },
-    {
-      label: 'Availability',
+      label: 'Accepting Requests',
       path: '/tutor/availability',
       icon: CalendarClock
     },
@@ -47,11 +62,18 @@ function TutorLayout({ children }) {
       icon: IndianRupee
     },
     {
-      label: 'Booking Requests',
-      path: '/tutor/bookings',
+      label: 'Appointment Requests',
+      path: '/tutor/appointments',
       icon: ClipboardList
     }
   ];
+  const navItems = applicationStatus === 'APPROVED'
+    ? activeTutorItems
+    : applicationStatus === 'DRAFT'
+      ? [{ label: 'Complete application', path: '/tutor/application', icon: UserRound }]
+      : ['SUBMITTED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED', 'REMOVED'].includes(applicationStatus)
+        ? [{ label: 'Application status', path: '/tutor/dashboard', icon: LayoutDashboard }]
+        : [];
 
   const closeSidebar = () => setSidebarOpen(false);
 
@@ -84,6 +106,7 @@ function TutorLayout({ children }) {
         </Link>
 
         <div className="tutor-sidebar-label">TUTOR MENU</div>
+        {profileError && <div className="tutor-sidebar-label" role="alert">{profileError}</div>}
 
         <nav className="tutor-nav">
           {navItems.map((item) => {
@@ -139,12 +162,25 @@ function TutorLayout({ children }) {
           </button>
 
           <div className="tutor-topbar-title">
-            <span>Tutor Portal</span>
-            <p>Manage your teaching activities</p>
+            <span>
+              {applicationStatus === 'APPROVED'
+                ? 'Tutor Portal'
+                : applicationStatus === 'REMOVED' ? 'Tutor Access' : 'Tutor Application'}
+            </span>
+            <p>
+              {applicationStatus === 'APPROVED'
+                ? 'Manage your teaching activities'
+                : applicationStatus === 'REMOVED'
+                  ? 'Review your tutor access status'
+                  : 'Complete your verification to join TutorRush'}
+            </p>
           </div>
 
-          <div className="tutor-topbar-avatar" title="Tutor">
-            <GraduationCap size={22} />
+          <div className="tutor-topbar-actions">
+            <CurrentLocationIndicator audience="tutor" />
+            <div className="tutor-topbar-avatar" title="Tutor">
+              <GraduationCap size={22} />
+            </div>
           </div>
         </header>
 

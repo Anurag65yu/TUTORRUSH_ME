@@ -6,6 +6,7 @@ import {
   getRefreshToken,
   saveSession,
 } from '../services/api.js';
+import { clearCurrentLocation } from '../services/location.js';
 
 const AuthContext = createContext(null);
 
@@ -19,6 +20,7 @@ export function AuthProvider({ children }) {
       if (refreshToken) await api.post('/auth/logout', { refreshToken });
     } finally {
       clearSession();
+      clearCurrentLocation();
       setUser(null);
     }
   }, []);

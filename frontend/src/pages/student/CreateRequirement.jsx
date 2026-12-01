@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BookOpen,
   GraduationCap,
@@ -16,6 +16,10 @@ import {
 } from 'lucide-react';
 
 import StudentLayout from '../../layouts/StudentLayout.jsx';
+import { api, errorMessage } from '../../services/api.js';
+import { getCurrentLocationFix } from '../../services/location.js';
+import LocationPicker from '../../components/LocationPicker.jsx';
+const LocationMap = lazy(() => import('../../components/LocationMap.jsx'));
 
 const initialForm = {
   subject: '',
@@ -31,11 +35,41 @@ const initialForm = {
 };
 
 function CreateRequirement() {
-  const navigate = useNavigate();
-
   const [form, setForm] = useState(initialForm);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+  const [subjects, setSubjects] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [createdRequirement, setCreatedRequirement] = useState(null);
+  const [matches, setMatches] = useState([]);
+  const [studentCoordinates, setStudentCoordinates] = useState(null);
+  const [locationFix, setLocationFix] = useState(null);
+  const [etaAvailable, setEtaAvailable] = useState(false);
+  const [loadingMatches, setLoadingMatches] = useState(false);
+  const [matchesError, setMatchesError] = useState('');
+  const [appointmentRequest, setAppointmentRequest] = useState(null);
+  const [requestingTutorId, setRequestingTutorId] = useState('');
+  const [appointmentError, setAppointmentError] = useState('');
+  const updateLocationAddress = useCallback((location) => {
+    setForm(previous => ({ ...previous, location }));
+    setSubmitted(false);
+    setError('');
+  }, []);
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  const localDateTimeMin = now.toISOString().slice(0, 16);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/catalogue/subjects')
+      .then(({ data }) => {
+        if (active) setSubjects(data.subjects);
+      })
+      .catch((requestError) => {
+        if (active) setError(errorMessage(requestError, 'Unable to load subjects.'));
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -44,29 +78,134 @@ function CreateRequirement() {
       ...previous,
       [name]: value,
     }));
+    if (name === 'location' || name === 'classMode') {
+      setStudentCoordinates(null);
+      setLocationFix(null);
+    }
 
     setError('');
     setSubmitted(false);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (form.classMode === 'Offline' && !form.location.trim()) {
-      setError('Please enter your preferred location for offline classes.');
+    const requiresLocation = form.classMode !== 'Online';
+    if (requiresLocation && !form.location.trim()) {
+      setError('Enter your city so we can recommend nearby tutors.');
+      return;
+    }
+    if (
+      requiresLocation &&
+      (!studentCoordinates ||
+        !locationFix ||
+        Date.now() - new Date(locationFix.capturedAt).getTime() > 5 * 60_000)
+    ) {
+      setError('In-person tutoring requires a recent GPS fix. Retry location permission or choose Online.');
+      return;
+    }
+    if (!form.preferredDate || !form.preferredTime) {
+      setError('Choose the session date and start time so tutors can accept your request.');
       return;
     }
 
     setError('');
+    setSaving(true);
+    try {
+      const startAt = new Date(`${form.preferredDate}T${form.preferredTime}`);
+      if (startAt <= new Date()) {
+        setError('Choose a future session start time.');
+        return;
+      }
+      const preferredTimeSlots = [{
+        startAt: startAt.toISOString(),
+        endAt: new Date(startAt.getTime() + Number(form.duration) * 60_000).toISOString(),
+      }];
+      const { data } = await api.post('/requirements', {
+        subjectId: form.subject,
+        customTopic: form.topic.trim(),
+        description: form.description.trim(),
+        difficulty: form.difficulty.toUpperCase(),
+        durationMinutes: Number(form.duration),
+        budget: { maxAmountPaise: Math.round(Number(form.budget) * 100), currency: 'INR' },
+        teachingMode: form.classMode.toUpperCase(),
+        preferredTimeSlots,
+        ...(requiresLocation ? {
+          location: {
+            city: form.location.trim(),
+            coordinates: studentCoordinates,
+          },
+          locationCapturedAt: locationFix.capturedAt,
+          locationAccuracyMeters: locationFix.accuracyMeters,
+        } : {}),
+      });
+      setCreatedRequirement(data.requirement);
+      setSubmitted(true);
+      setLoadingMatches(true);
+      try {
+        const { data: matchData } = await api.get(
+          `/requirements/${data.requirement._id}/matches`
+        );
+        setMatches(matchData.matches);
+        setEtaAvailable(matchData.etaAvailable);
+      } catch (matchError) {
+        setMatchesError(errorMessage(matchError, 'Unable to load tutor recommendations.'));
+      } finally {
+        setLoadingMatches(false);
+      }
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to create your learning requirement.'));
+    } finally {
+      setSaving(false);
+    }
+  };
 
-    // Demo only: no requirement is sent to a backend yet.
-    setSubmitted(true);
+  const handleTutorRequest = async (tutor) => {
+    setRequestingTutorId(String(tutor._id));
+    setAppointmentError('');
+    try {
+      const currentLocationFix = form.classMode === 'Offline'
+        ? await getCurrentLocationFix()
+        : null;
+      const scheduledStart = new Date(
+        `${form.preferredDate}T${form.preferredTime}`
+      ).toISOString();
+      const { data } = await api.post('/appointments', {
+        tutorId: tutor._id,
+        requirementId: createdRequirement._id,
+        scheduledStart,
+        teachingMode: form.classMode.toUpperCase(),
+        ...(form.classMode === 'Offline'
+          ? {
+              location: {
+                city: form.location.trim(),
+                coordinates: currentLocationFix.coordinates,
+              },
+              locationCapturedAt: currentLocationFix.capturedAt,
+              locationAccuracyMeters: currentLocationFix.accuracyMeters,
+            }
+          : {}),
+      });
+      setAppointmentRequest(data.appointment);
+    } catch (requestError) {
+      setAppointmentError(errorMessage(requestError, 'Unable to request this tutor.'));
+    } finally {
+      setRequestingTutorId('');
+    }
   };
 
   const handleReset = () => {
     setForm(initialForm);
     setError('');
     setSubmitted(false);
+    setCreatedRequirement(null);
+    setMatches([]);
+    setStudentCoordinates(null);
+    setLocationFix(null);
+    setEtaAvailable(false);
+    setMatchesError('');
+    setAppointmentRequest(null);
+    setAppointmentError('');
   };
 
   if (submitted) {
@@ -82,8 +221,8 @@ function CreateRequirement() {
           <h1>Your learning requirement is ready!</h1>
 
           <p>
-            Your demo requirement for <strong>{form.subject}</strong> on{' '}
-            <strong>{form.topic}</strong> has been prepared successfully.
+            Your request for <strong>{subjects.find((item) => item._id === form.subject)?.name}</strong> on{' '}
+            <strong>{form.topic}</strong> is ready. Matching tutors have been notified, and you can also choose a tutor below to send a direct session request.
           </p>
 
           <div className="requirement-success-summary">
@@ -114,27 +253,107 @@ function CreateRequirement() {
 
             <div>
               <span>Budget</span>
-              <strong>₹{form.budget} / hour</strong>
+              <strong>₹{form.budget} per session</strong>
             </div>
           </div>
 
-          <div className="requirement-success-note">
-            <Lightbulb size={19} />
+          <p className="requirement-success-note">
+            Requirement ID: {createdRequirement?._id}
+          </p>
+
+          <section className="requirement-recommendations" aria-live="polite">
+            <h2>Recommended tutors near you</h2>
             <p>
-              <strong>Demo preview:</strong> This requirement has not been
-              stored or sent to tutors. Backend integration will enable
-              requirement submission and tutor matching.
+              Recommendations match your subject, topic, teaching mode, and budget.
+              {form.classMode === 'Online'
+                ? ' Travel distance is not used for online sessions.'
+                : etaAvailable
+                  ? ' Driving times are estimates without live traffic.'
+                  : ' Distances are approximate; live driving times are not available.'}
             </p>
-          </div>
+            {loadingMatches && <p role="status">Finding matching tutors...</p>}
+            {matchesError && <div className="requirement-error-message" role="alert">{matchesError}</div>}
+            {appointmentError && <div className="requirement-error-message" role="alert">{appointmentError}</div>}
+            {form.classMode === 'Offline' &&
+              studentCoordinates &&
+              matches.length > 0 && (
+              <Suspense fallback={<p>Loading map...</p>}>
+                <LocationMap
+                  studentCoordinates={studentCoordinates.coordinates}
+                  tutors={matches}
+                />
+              </Suspense>
+            )}
+            {appointmentRequest ? (
+              <p className="requirement-success-note" role="status">
+                Your request was sent to {matches.find((tutor) => String(tutor._id) === String(appointmentRequest.tutorId))?.userId?.name || 'the selected tutor'}.
+                You can track it in your appointments.
+              </p>
+            ) : !loadingMatches && !matchesError && matches.length === 0 ? (
+              <p>No tutors currently match in your city. You can check your dashboard later as more tutors become available.</p>
+            ) : (
+              <div className="requirement-recommendation-list">
+                {matches.map((tutor) => (
+                  <article className="requirement-recommendation-card" key={tutor._id}>
+                    <div>
+                      <h3>{tutor.userId?.name || 'Verified tutor'}</h3>
+                      <p>{tutor.experienceYears} years' experience · {tutor.location?.city || 'Location not listed'}</p>
+                      <div className="requirement-approved-expertise">
+                        {(tutor.expertise || []).map((item) => (
+                          <p key={String(item.subjectId?._id || item.subjectId)}>
+                            <strong>{item.subjectId?.name || 'Approved subject'}:</strong>{' '}
+                            {[
+                              ...(item.topicIds || []).map((topic) => topic.name),
+                              ...(item.customTopics || []),
+                            ].join(', ') || 'Topics not listed'}
+                          </p>
+                        ))}
+                      </div>
+                      {tutor.bio && <p className="requirement-tutor-bio">{tutor.bio}</p>}
+                      <p>
+                        {tutor.ratingAverage?.toFixed?.(1) || 'New'} rating
+                        {' · '}
+                        ₹{(tutor.estimatedAmountPaise / 100).toFixed(0)} per session
+                      </p>
+                      {form.classMode === 'Offline' && (
+                        <p className="requirement-tutor-distance">
+                          {etaAvailable && tutor.etaMinutes != null
+                            ? `About ${tutor.etaMinutes} min driving${tutor.withinFifteenMinutes ? ' · within 15 min' : ' · over 15 min'}`
+                            : tutor.distanceMeters != null
+                              ? `About ${(tutor.distanceMeters / 1000).toFixed(1)} km straight-line`
+                              : 'Distance not available'}
+                        </p>
+                      )}
+                    </div>
+                    <div className="requirement-tutor-actions">
+                      <Link
+                        to={`/student/tutors/${tutor._id}`}
+                        className="btn btn-outline"
+                      >
+                        View approved profile
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => handleTutorRequest(tutor)}
+                        disabled={Boolean(requestingTutorId)}
+                      >
+                        {requestingTutorId === String(tutor._id) ? 'Sending request...' : 'Request this tutor'}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
 
           <div className="requirement-success-actions">
-            <button
-              type="button"
+            <Link
               className="btn btn-primary"
-              onClick={() => navigate('/student/tutors')}
+              to="/student/appointments"
             >
-              Find Tutors
-            </button>
+              View My Appointments
+            </Link>
 
             <button
               type="button"
@@ -169,8 +388,8 @@ function CreateRequirement() {
             <h1>What do you need help with?</h1>
 
             <p>
-              Tell us which topic you want to understand. TutorRush will
-              help you find a suitable tutor.
+              Tell us what you want to learn, when you are available, and your budget.
+              Available verified tutors can choose to accept your request.
             </p>
           </div>
 
@@ -210,18 +429,19 @@ function CreateRequirement() {
                     name="subject"
                     value={form.subject}
                     onChange={handleChange}
+                    disabled={!subjects.length}
                     required
                   >
                     <option value="">Select a subject</option>
-                    <option value="Mathematics">Mathematics</option>
-                    <option value="Physics">Physics</option>
-                    <option value="Chemistry">Chemistry</option>
-                    <option value="Biology">Biology</option>
-                    <option value="Computer Science">Computer Science</option>
-                    <option value="Programming">Programming</option>
-                    <option value="English">English</option>
-                    <option value="Other">Other</option>
+                    {subjects.map((subject) => (
+                      <option key={subject._id} value={subject._id}>{subject.name}</option>
+                    ))}
                   </select>
+                  {!subjects.length && !error && (
+                    <span className="tutor-field-help" role="status">
+                      No active subjects are available. Ask an administrator to seed or add catalogue subjects.
+                    </span>
+                  )}
                 </div>
 
                 <div className="form-group">
@@ -373,20 +593,24 @@ function CreateRequirement() {
                 </label>
               </div>
 
-              {form.classMode === 'Offline' && (
+              {form.classMode !== 'Online' && (
                 <div className="form-group requirement-location-field">
-                  <label htmlFor="location">
-                    Preferred Location <span>*</span>
-                  </label>
-
-                  <input
-                    id="location"
-                    name="location"
-                    type="text"
-                    placeholder="Enter your area or preferred meeting location"
+                  <p>
+                    Offline tutoring needs your current device location to confirm
+                    the meeting destination and find nearby tutors. Your browser
+                    will ask only after you click the location button. If permission
+                    is denied or unavailable, retry in browser site settings or
+                    choose Online.
+                  </p>
+                  <LocationPicker
                     value={form.location}
-                    onChange={handleChange}
-                    required
+                    coordinates={studentCoordinates}
+                    onAddressChange={updateLocationAddress}
+                    onCoordinatesChange={setStudentCoordinates}
+                    onGpsFixChange={setLocationFix}
+                    autoDetect={false}
+                    requireGps
+                    label="Your in-person tutoring location"
                   />
                 </div>
               )}
@@ -395,45 +619,44 @@ function CreateRequirement() {
                 <div className="form-group">
                   <label htmlFor="preferredDate">
                     <CalendarDays size={15} />
-                    Preferred Date
+                    Preferred Date <span>*</span>
                   </label>
 
                   <input
                     id="preferredDate"
                     name="preferredDate"
                     type="date"
-                    min={new Date().toLocaleDateString('en-CA')}
+                    min={localDateTimeMin.slice(0, 10)}
                     value={form.preferredDate}
                     onChange={handleChange}
+                    required
                   />
                 </div>
 
                 <div className="form-group">
                   <label htmlFor="preferredTime">
                     <Clock size={15} />
-                    Preferred Time
+                    Session Start Time <span>*</span>
                   </label>
 
-                  <select
+                  <input
                     id="preferredTime"
                     name="preferredTime"
+                    type="time"
+                    min={form.preferredDate === localDateTimeMin.slice(0, 10)
+                      ? localDateTimeMin.slice(11, 16)
+                      : undefined}
                     value={form.preferredTime}
                     onChange={handleChange}
-                  >
-                    <option value="">Choose a time</option>
-                    <option value="Morning">Morning (6 AM - 12 PM)</option>
-                    <option value="Afternoon">
-                      Afternoon (12 PM - 4 PM)
-                    </option>
-                    <option value="Evening">Evening (4 PM - 8 PM)</option>
-                    <option value="Night">Night (8 PM - 10 PM)</option>
-                  </select>
+                    required
+                  />
+                  <small>The requested session will use your selected duration.</small>
                 </div>
 
                 <div className="form-group requirement-full-width">
                   <label htmlFor="budget">
                     <IndianRupee size={15} />
-                    Maximum Budget per Hour <span>*</span>
+                    Maximum Budget per Session <span>*</span>
                   </label>
 
                   <div className="requirement-budget-input">
@@ -453,7 +676,7 @@ function CreateRequirement() {
                   </div>
 
                   <small>
-                    Set your preferred maximum hourly budget.
+                    Set the maximum you are willing to pay for the full session.
                   </small>
                 </div>
               </div>
@@ -470,9 +693,10 @@ function CreateRequirement() {
                 <button
                   type="submit"
                   className="btn btn-primary requirement-submit-button"
+                  disabled={saving || subjects.length === 0}
                 >
                   <Send size={17} />
-                  Submit Requirement
+                  {saving ? 'Submitting...' : 'Submit Requirement'}
                 </button>
               </div>
             </form>
@@ -527,11 +751,6 @@ function CreateRequirement() {
           </aside>
         </div>
 
-        <p className="requirement-demo-note">
-          <strong>Frontend demo:</strong> Submitting this form shows a
-          confirmation preview. The requirement is not saved to the database
-          or sent to tutors until backend integration is completed.
-        </p>
       </div>
     </StudentLayout>
   );

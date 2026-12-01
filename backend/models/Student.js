@@ -38,6 +38,7 @@ const studentSchema = new mongoose.Schema(
         },
         coordinates: {
           type: [Number],
+          default: undefined,
           validate: {
             validator: function (value) {
               return (
@@ -76,7 +77,7 @@ const studentSchema = new mongoose.Schema(
       default: [],
     },
 
-    bookingLockVersion: {
+    appointmentLockVersion: {
       type: Number,
       default: 0,
       select: false,

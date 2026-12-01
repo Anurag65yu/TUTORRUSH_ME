@@ -4,6 +4,8 @@ import {
   GraduationCap,
   LayoutDashboard,
   UserCheck,
+  Wallet,
+  Activity,
   Menu,
   X,
   LogOut,
@@ -27,6 +29,16 @@ function AdminLayout({ children }) {
       label: 'Tutor Verification',
       path: '/admin/verification',
       icon: UserCheck
+    },
+    {
+      label: 'Session Monitoring',
+      path: '/admin/sessions',
+      icon: Activity
+    },
+    {
+      label: 'Withdrawals',
+      path: '/admin/withdrawals',
+      icon: Wallet
     }
   ];
 

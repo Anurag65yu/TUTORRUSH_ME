@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-const bookingSchema = new mongoose.Schema(
+const appointmentSchema = new mongoose.Schema(
   {
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -52,6 +52,28 @@ const bookingSchema = new mongoose.Schema(
       state: { type: String, trim: true, maxlength: 100 },
       country: { type: String, trim: true, maxlength: 100 },
       address: { type: String, trim: true, maxlength: 500 },
+      coordinates: {
+        type: {
+          type: String,
+          enum: ["Point"],
+        },
+        coordinates: {
+          type: [Number],
+          default: undefined,
+          validate: {
+            validator: value =>
+              value.length === 2 &&
+              Number.isFinite(value[0]) &&
+              value[0] >= -180 &&
+              value[0] <= 180 &&
+              Number.isFinite(value[1]) &&
+              value[1] >= -90 &&
+              value[1] <= 90,
+            message: "Coordinates must be [longitude, latitude].",
+          },
+        },
+      },
+      coordinatesCapturedAt: Date,
     },
 
     // Price snapshots preserve the agreed amount even if tutor rates change.
@@ -83,6 +105,7 @@ const bookingSchema = new mongoose.Schema(
         "ACCEPTED",
         "CONFIRMED",
         "IN_PROGRESS",
+        "SESSION_COMPLETED",
         "COMPLETED",
         "REJECTED",
         "CANCELLED",
@@ -130,7 +153,7 @@ const bookingSchema = new mongoose.Schema(
 );
 
 // Validate the scheduled duration and offline location.
-bookingSchema.pre("validate", function () {
+appointmentSchema.pre("validate", function () {
   if (
     this.scheduledStart &&
     this.scheduledEnd &&
@@ -138,7 +161,7 @@ bookingSchema.pre("validate", function () {
   ) {
     this.invalidate(
       "scheduledEnd",
-      "Booking end must be after its start."
+      "Appointment end must be after its start."
     );
   }
 
@@ -167,26 +190,26 @@ bookingSchema.pre("validate", function () {
   ) {
     this.invalidate(
       "location.city",
-      "A city is required for offline bookings."
+      "A city is required for offline appointments."
     );
   }
 });
 
-bookingSchema.index({
+appointmentSchema.index({
   studentId: 1,
   status: 1,
   scheduledStart: 1,
 });
 
-bookingSchema.index({
+appointmentSchema.index({
   tutorId: 1,
   status: 1,
   scheduledStart: 1,
 });
 
-bookingSchema.index(
+appointmentSchema.index(
   { sessionId: 1 },
   { unique: true, sparse: true }
 );
 
-export default mongoose.model("Booking", bookingSchema);
+export default mongoose.model("Appointment", appointmentSchema);

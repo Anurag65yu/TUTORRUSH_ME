@@ -118,6 +118,7 @@ const learningRequirementSchema = new mongoose.Schema(
         },
         coordinates: {
           type: [Number],
+          default: undefined,
           validate: {
             validator: function (value) {
               return (
@@ -133,6 +134,7 @@ const learningRequirementSchema = new mongoose.Schema(
           },
         },
       },
+      coordinatesCapturedAt: Date,
     },
 
     status: {

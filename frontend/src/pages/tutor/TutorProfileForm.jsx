@@ -1,39 +1,127 @@
 
-import { useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   UserRound,
   GraduationCap,
-  BookOpen,
   MapPin,
   Save,
-  CheckCircle2
+  CheckCircle2,
+  Pencil,
+  RotateCcw,
 } from 'lucide-react';
 import TutorLayout from '../../layouts/TutorLayout.jsx';
+import Qualifications from './Qualifications.jsx';
+import DeleteAccountButton from '../../components/DeleteAccountButton.jsx';
+import ChangePasswordForm from '../../components/ChangePasswordForm.jsx';
+import AuthContext from '../../context/AuthContext.jsx';
+import { api, clearSession, errorMessage } from '../../services/api.js';
 
 const initialProfile = {
   fullName: '',
   email: '',
   phone: '',
-  qualification: '',
   experience: '',
-  subjects: '',
-  topics: '',
+  hourlyRate: '',
   teachingMode: 'Both',
   location: '',
+  locationCoordinates: null,
   bio: ''
 };
 
-function TutorProfileForm() {
+function TutorProfileForm({ applicationMode = false }) {
+  const auth = useContext(AuthContext);
+  const navigate = useNavigate();
   const [profile, setProfile] = useState(initialProfile);
+  const [savedProfile, setSavedProfile] = useState(initialProfile);
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState('');
+  const [profileLocked, setProfileLocked] = useState(false);
+  const [applicationApproved, setApplicationApproved] = useState(false);
+  const [verifiedExpertise, setVerifiedExpertise] = useState([]);
+  const [profileComplete, setProfileComplete] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get('/auth/me'),
+      api.get('/tutors/profile'),
+    ])
+      .then(([accountResponse, profileResponse]) => {
+        if (!active) return;
+        const account = accountResponse.data.user;
+        const tutor = profileResponse.data.profile;
+        if (tutor) {
+          const approved = tutor.applicationStatus === 'APPROVED' &&
+            tutor.verificationStatus === 'APPROVED';
+          const complete = Boolean(
+            tutor.bio?.trim().length >= 30 &&
+            account.name?.trim().length >= 2 &&
+            /^[6-9]\d{9}$/.test(account.phone || '') &&
+            tutor.location?.city?.trim() &&
+            tutor.experienceYears >= 0 &&
+            tutor.teachingModes?.length &&
+            tutor.pricing?.hourlyRatePaise > 0
+          );
+          const locked = [
+            'SUBMITTED',
+            'INTERVIEW_SCHEDULED',
+            'INTERVIEW_COMPLETED',
+            'REJECTED',
+          ].includes(tutor.applicationStatus || 'DRAFT');
+          const nextProfile = {
+            ...initialProfile,
+            fullName: account.name || '',
+            email: account.email || '',
+            phone: account.phone || '',
+            experience: String(tutor.experienceYears ?? ''),
+            hourlyRate: String((tutor.pricing?.hourlyRatePaise || 0) / 100 || ''),
+            teachingMode: (tutor.teachingModes || []).length === 2
+              ? 'Both'
+              : tutor.teachingModes?.[0] === 'OFFLINE' ? 'Offline' : 'Online',
+            location: tutor.location?.city || '',
+            locationCoordinates: tutor.location?.coordinates || null,
+            bio: tutor.bio || '',
+          };
+          setProfile(nextProfile);
+          setSavedProfile(nextProfile);
+          setProfileComplete(complete);
+          setProfileLocked(locked);
+          setApplicationApproved(approved);
+          setVerifiedExpertise(tutor.expertise || []);
+          setIsEditing(!locked && !complete);
+        } else {
+          const nextProfile = {
+            ...initialProfile,
+            fullName: account.name || '',
+            email: account.email || '',
+            phone: account.phone || '',
+          };
+          setProfile(nextProfile);
+          setSavedProfile(nextProfile);
+          setIsEditing(true);
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(errorMessage(requestError, 'Unable to load your tutor profile.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
 
     setProfile((current) => ({
       ...current,
-      [name]: value
+      [name]: value,
+      ...(name === 'location' ? { locationCoordinates: null } : {}),
     }));
 
     setErrors((current) => ({
@@ -42,10 +130,21 @@ function TutorProfileForm() {
     }));
 
     setNotice('');
+    setError('');
   };
 
   const validateForm = () => {
     const newErrors = {};
+
+    if (applicationApproved) {
+      if (!profile.bio.trim()) {
+        newErrors.bio = 'Please add a short professional introduction.';
+      } else if (profile.bio.trim().length < 30) {
+        newErrors.bio = 'Your introduction should contain at least 30 characters.';
+      }
+      setErrors(newErrors);
+      return Object.keys(newErrors).length === 0;
+    }
 
     if (!profile.fullName.trim()) {
       newErrors.fullName = 'Please enter your full name.';
@@ -63,10 +162,6 @@ function TutorProfileForm() {
       newErrors.phone = 'Enter a valid 10-digit Indian mobile number.';
     }
 
-    if (!profile.qualification.trim()) {
-      newErrors.qualification = 'Please enter your qualification.';
-    }
-
     if (
       profile.experience === '' ||
       Number(profile.experience) < 0
@@ -74,8 +169,8 @@ function TutorProfileForm() {
       newErrors.experience = 'Please enter valid teaching experience.';
     }
 
-    if (!profile.subjects.trim()) {
-      newErrors.subjects = 'Enter at least one subject.';
+    if (!profile.location.trim()) {
+      newErrors.location = 'Enter your city. This is required to apply as a tutor.';
     }
 
     if (!profile.bio.trim()) {
@@ -83,12 +178,15 @@ function TutorProfileForm() {
     } else if (profile.bio.trim().length < 30) {
       newErrors.bio = 'Your introduction should contain at least 30 characters.';
     }
+    if (!Number.isFinite(Number(profile.hourlyRate)) || Number(profile.hourlyRate) < 1) {
+      newErrors.hourlyRate = 'Enter a valid hourly rate.';
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!validateForm()) {
@@ -96,19 +194,77 @@ function TutorProfileForm() {
       return;
     }
 
-    setNotice(
-      'Profile saved in this demo. Backend integration is required to store your profile permanently.'
-    );
+    setSaving(true);
+    setError('');
+    try {
+      if (applicationApproved) {
+        await api.put('/tutors/profile', { bio: profile.bio.trim() });
+        const saved = { ...profile, bio: profile.bio.trim() };
+        setProfile(saved);
+        setSavedProfile(saved);
+        setIsEditing(false);
+        setNotice('Your profile bio has been updated.');
+        return;
+      }
+      const { data: account } = await api.patch('/auth/me', {
+        name: profile.fullName.trim(),
+        phone: profile.phone.trim(),
+      });
+      await api.put('/tutors/profile', {
+        experienceYears: Number(profile.experience),
+        teachingModes: profile.teachingMode === 'Both'
+          ? ['ONLINE', 'OFFLINE']
+          : [profile.teachingMode.toUpperCase()],
+        pricing: {
+          hourlyRatePaise: Math.round(Number(profile.hourlyRate) * 100),
+          currency: 'INR',
+        },
+        location: {
+          city: profile.location.trim(),
+          ...(profile.locationCoordinates
+            ? { coordinates: profile.locationCoordinates }
+            : {}),
+        },
+        bio: profile.bio.trim(),
+      });
+      auth.setUser(account.user);
+      const saved = {
+        ...profile,
+        fullName: account.user.name || '',
+        phone: account.user.phone || '',
+      };
+      setProfile(saved);
+      setSavedProfile(saved);
+      setProfileComplete(true);
+      setIsEditing(false);
+      setNotice('Your tutor profile has been saved.');
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to save your tutor profile.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setProfile(savedProfile);
+    setErrors({});
+    setNotice('');
+    setError('');
+    setIsEditing(false);
+  };
+
+  const handleAccountDeleted = () => {
+    clearSession();
+    auth.setUser(null);
+    navigate('/login', { replace: true });
   };
 
   const completionFields = [
     profile.fullName,
     profile.email,
     profile.phone,
-    profile.qualification,
     profile.experience !== '',
-    profile.subjects,
-    profile.topics,
+    profile.hourlyRate,
     profile.location,
     profile.bio
   ];
@@ -124,13 +280,19 @@ function TutorProfileForm() {
   return (
     <TutorLayout>
       <div className="tutor-profile-form-page">
+        {loading && <div role="status">Loading your profile...</div>}
         <div className="tutor-form-page-heading">
           <div>
-            <span className="tutor-form-eyebrow">YOUR PROFESSIONAL PROFILE</span>
-            <h1>My Tutor Profile</h1>
+            <span className="tutor-form-eyebrow">
+              {applicationMode ? 'TUTOR VERIFICATION' : 'YOUR PROFESSIONAL PROFILE'}
+            </span>
+            <h1>{applicationMode ? 'Tutor application' : 'My Tutor Profile'}</h1>
             <p>
-              Introduce yourself to students and help them find the right tutor
-              for their learning needs.
+              {applicationMode
+                ? 'Complete your details, choose what you teach, and upload your ID and supporting credentials for review.'
+                : applicationApproved
+                ? 'Your approved teaching details are shown to students. Update your introduction whenever you like.'
+                : 'Complete your profile, teaching topics, qualifications, and supporting documents together in this application.'}
             </p>
           </div>
 
@@ -155,8 +317,53 @@ function TutorProfileForm() {
             </button>
           </div>
         )}
+        {error && <div className="tutor-form-notice" role="alert">{error}</div>}
+
+        {applicationApproved && (
+          <section className="card tutor-approved-subjects">
+            <div className="tutor-form-section-heading">
+              <div className="tutor-form-section-icon">
+                <GraduationCap size={21} />
+              </div>
+              <div>
+                <h2>Admin-approved teaching subjects</h2>
+                <p>These subjects and topics are fixed after verification and are shown to students.</p>
+              </div>
+            </div>
+            {verifiedExpertise.length ? (
+              <div className="tutor-approved-subject-list">
+                {verifiedExpertise.map((item) => {
+                  const subjectId = item.subjectId?._id || item.subjectId;
+                  const subjectName = item.subjectId?.name || 'Approved subject';
+                  const topics = [
+                    ...(item.topicIds || []).map((topic) => topic.name),
+                    ...(item.customTopics || []),
+                  ];
+                  return (
+                    <article className="tutor-approved-subject" key={String(subjectId)}>
+                      <strong>{subjectName}</strong>
+                      <div className="tutor-approved-topic-list">
+                        {topics.length ? topics.map((topic) => (
+                          <span key={topic}>{topic}</span>
+                        )) : <span>Topics not listed</span>}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="tutor-approved-empty">No approved teaching subjects are available on this profile.</p>
+            )}
+          </section>
+        )}
 
         <form className="card tutor-profile-edit-form" onSubmit={handleSubmit}>
+          {profileLocked && !applicationApproved && (
+            <p className="tutor-profile-locked-message" role="status">
+              Your professional profile is locked because your application has been submitted or received a final decision.
+            </p>
+          )}
+          <fieldset className="tutor-profile-edit-fields" disabled={profileLocked || !isEditing || loading || saving}>
           <section className="tutor-form-section">
             <div className="tutor-form-section-heading">
               <div className="tutor-form-section-icon">
@@ -176,6 +383,7 @@ function TutorProfileForm() {
                   name="fullName"
                   value={profile.fullName}
                   onChange={handleChange}
+                  disabled={applicationApproved}
                   placeholder="Enter your full name"
                   aria-invalid={Boolean(errors.fullName)}
                 />
@@ -192,6 +400,7 @@ function TutorProfileForm() {
                   type="email"
                   value={profile.email}
                   onChange={handleChange}
+                  disabled
                   placeholder="you@example.com"
                   aria-invalid={Boolean(errors.email)}
                 />
@@ -208,6 +417,7 @@ function TutorProfileForm() {
                   type="tel"
                   value={profile.phone}
                   onChange={handleChange}
+                  disabled={applicationApproved}
                   placeholder="10-digit mobile number"
                   maxLength={10}
                   aria-invalid={Boolean(errors.phone)}
@@ -218,14 +428,20 @@ function TutorProfileForm() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="tutorLocation">City or location</label>
+                <label htmlFor="tutorLocation">Teaching city or service area *</label>
                 <input
                   id="tutorLocation"
                   name="location"
                   value={profile.location}
                   onChange={handleChange}
+                  disabled={applicationApproved}
                   placeholder="e.g. Lucknow, Uttar Pradesh"
+                  required
                 />
+                <span className="tutor-field-help">
+                  This is your public teaching area. Your private current-location pin is managed in the top bar and is not shown on your profile.
+                </span>
+                {errors.location && <span className="tutor-field-error">{errors.location}</span>}
               </div>
             </div>
           </section>
@@ -236,37 +452,12 @@ function TutorProfileForm() {
                 <GraduationCap size={21} />
               </div>
               <div>
-                <h2>Education and experience</h2>
-                <p>Share your academic background and teaching experience.</p>
+                <h2>Professional profile</h2>
+                <p>Describe your experience and preferred teaching setup.</p>
               </div>
             </div>
 
             <div className="tutor-profile-fields-grid">
-              <div className="form-group">
-                <label htmlFor="tutorQualification">Highest qualification *</label>
-                <select
-                  id="tutorQualification"
-                  name="qualification"
-                  value={profile.qualification}
-                  onChange={handleChange}
-                  aria-invalid={Boolean(errors.qualification)}
-                >
-                  <option value="">Select qualification</option>
-                  <option value="Class 10 Passed">Class 10 Passed</option>
-                  <option value="Class 12 Passed">Class 12 Passed</option>
-                  <option value="Diploma">Diploma</option>
-                  <option value="Bachelor's Degree">Bachelor's Degree</option>
-                  <option value="Master's Degree">Master's Degree</option>
-                  <option value="PhD">PhD</option>
-                  <option value="Other">Other</option>
-                </select>
-                {errors.qualification && (
-                  <span className="tutor-field-error">
-                    {errors.qualification}
-                  </span>
-                )}
-              </div>
-
               <div className="form-group">
                 <label htmlFor="tutorExperience">
                   Teaching experience (years) *
@@ -280,6 +471,7 @@ function TutorProfileForm() {
                   step="0.5"
                   value={profile.experience}
                   onChange={handleChange}
+                  disabled={applicationApproved}
                   placeholder="e.g. 2"
                   aria-invalid={Boolean(errors.experience)}
                 />
@@ -289,53 +481,37 @@ function TutorProfileForm() {
                   </span>
                 )}
               </div>
+              <div className="form-group">
+                <label htmlFor="tutorHourlyRate">Hourly rate (₹) *</label>
+                <input
+                  id="tutorHourlyRate"
+                  name="hourlyRate"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={profile.hourlyRate}
+                  onChange={handleChange}
+                  disabled={applicationApproved}
+                  aria-invalid={Boolean(errors.hourlyRate)}
+                  required
+                />
+                {errors.hourlyRate && <span className="tutor-field-error">{errors.hourlyRate}</span>}
+              </div>
             </div>
           </section>
 
           <section className="tutor-form-section">
             <div className="tutor-form-section-heading">
               <div className="tutor-form-section-icon">
-                <BookOpen size={21} />
+                <GraduationCap size={21} />
               </div>
               <div>
-                <h2>Teaching information</h2>
-                <p>Tell students what you can teach and how you teach.</p>
+                <h2>Teaching preferences</h2>
+                <p>Set your teaching mode and introduction. Subjects are part of the tutor application.</p>
               </div>
             </div>
 
             <div className="tutor-profile-fields-grid">
-              <div className="form-group">
-                <label htmlFor="tutorSubjects">Subjects you teach *</label>
-                <input
-                  id="tutorSubjects"
-                  name="subjects"
-                  value={profile.subjects}
-                  onChange={handleChange}
-                  placeholder="e.g. Mathematics, Physics"
-                  aria-invalid={Boolean(errors.subjects)}
-                />
-                <span className="tutor-field-help">
-                  Separate multiple subjects with commas.
-                </span>
-                {errors.subjects && (
-                  <span className="tutor-field-error">{errors.subjects}</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="tutorTopics">Topics you specialize in</label>
-                <input
-                  id="tutorTopics"
-                  name="topics"
-                  value={profile.topics}
-                  onChange={handleChange}
-                  placeholder="e.g. Algebra, Calculus"
-                />
-                <span className="tutor-field-help">
-                  Separate multiple topics with commas.
-                </span>
-              </div>
-
               <div className="form-group tutor-mode-field">
                 <label htmlFor="tutorTeachingMode">Teaching mode *</label>
                 <select
@@ -343,6 +519,7 @@ function TutorProfileForm() {
                   name="teachingMode"
                   value={profile.teachingMode}
                   onChange={handleChange}
+                  disabled={applicationApproved}
                 >
                   <option value="Online">Online only</option>
                   <option value="Offline">Offline only</option>
@@ -357,6 +534,7 @@ function TutorProfileForm() {
                   name="bio"
                   value={profile.bio}
                   onChange={handleChange}
+                  disabled={applicationApproved && !isEditing}
                   placeholder="Describe your teaching style, strengths, and how you help students..."
                   rows={5}
                   maxLength={600}
@@ -372,18 +550,60 @@ function TutorProfileForm() {
             </div>
           </section>
 
+          </fieldset>
           <div className="tutor-profile-form-footer">
             <p>
               <MapPin size={16} />
               Your information helps students discover suitable tutors.
             </p>
-
-            <button type="submit" className="btn btn-primary">
-              <Save size={18} />
-              Save profile
-            </button>
+            {isEditing ? (
+              <>
+                <button
+                  type="button"
+                  className="student-profile-reset-button"
+                  onClick={handleCancelEdit}
+                  disabled={saving || loading}
+                >
+                  <RotateCcw size={17} />
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={saving || loading}>
+                  <Save size={18} />
+                  {saving ? 'Saving...' : 'Save profile'}
+                </button>
+              </>
+            ) : !profileLocked || applicationApproved ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setIsEditing(true)}
+                disabled={loading}
+              >
+                <Pencil size={17} />
+                {applicationApproved ? 'Edit bio' : 'Edit profile'}
+              </button>
+            ) : null}
           </div>
         </form>
+        {profileComplete || profileLocked ? (
+          <Qualifications embedded profileReady />
+        ) : (
+          <section className="qualification-info">
+            <p>Save your tutor details above to continue with teaching topics, qualifications, and document uploads.</p>
+          </section>
+        )}
+        {!applicationMode && (
+          <>
+            <div className="profile-danger-zone">
+              <div>
+                <h3>Delete account</h3>
+                <p>Your login and personal details will be removed after password confirmation.</p>
+              </div>
+              <DeleteAccountButton onDeleted={handleAccountDeleted} />
+            </div>
+            <ChangePasswordForm />
+          </>
+        )}
       </div>
     </TutorLayout>
   );

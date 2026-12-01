@@ -16,16 +16,25 @@ import {
 
 import StudentLayout from '../../layouts/StudentLayout.jsx';
 import { api, errorMessage } from '../../services/api.js';
+import { getSavedCurrentLocation } from '../../services/location.js';
 
 const avatarColors = ['purple', 'orange', 'green', 'pink', 'blue', 'teal'];
 
 function toTutorCard(profile, index) {
   const name = profile.userId?.name || 'Tutor';
-  const subject = profile.expertise?.[0]?.subjectId?.name || 'Subject expert';
+  const verifiedExpertise = (profile.expertise || []).map((item) => ({
+    subject: item.subjectId?.name || 'Approved subject',
+    topics: [
+      ...(item.topicIds || []).map((topic) => topic.name),
+      ...(item.customTopics || []),
+    ],
+  }));
+  const subject = verifiedExpertise.map((item) => item.subject).join(', ') || 'Subject expert';
   return {
     id: profile._id,
     name,
     subject,
+    verifiedExpertise,
     qualification: profile.qualifications?.[0]?.title || 'Qualified tutor',
     experience: `${profile.experienceYears || 0} years of teaching`,
     rating: profile.ratingAverage || 0,
@@ -37,6 +46,7 @@ function toTutorCard(profile, index) {
     initials: name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase(),
     color: avatarColors[index % avatarColors.length],
     verified: profile.verificationStatus === 'APPROVED',
+    distanceMeters: profile.distanceMeters,
   };
 }
 
@@ -52,13 +62,28 @@ function TutorSearch() {
   const [tutors, setTutors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [currentLocation, setCurrentLocation] = useState(() => getSavedCurrentLocation());
+
+  useEffect(() => {
+    const handleLocationUpdate = (event) => {
+      setCurrentLocation(event.detail || getSavedCurrentLocation());
+    };
+    window.addEventListener('tutorrush:location-updated', handleLocationUpdate);
+    return () => window.removeEventListener('tutorrush:location-updated', handleLocationUpdate);
+  }, []);
 
   useEffect(() => {
     let active = true;
     async function loadTutors() {
       try {
-        const { data } = await api.get('/tutors', { params: { limit: 100 } });
+        const [longitude, latitude] = currentLocation?.coordinates?.coordinates || [];
+        const { data } = currentLocation
+          ? await api.get('/tutors/nearby', {
+            params: { latitude, longitude, maxDistanceMeters: 25000, limit: 100 },
+          })
+          : await api.get('/tutors', { params: { limit: 100 } });
         if (active) setTutors(data.profiles.map(toTutorCard));
+        if (active) setLoadError('');
       } catch (requestError) {
         if (active) setLoadError(errorMessage(requestError, 'Unable to load tutors right now.'));
       } finally {
@@ -67,7 +92,7 @@ function TutorSearch() {
     }
     loadTutors();
     return () => { active = false; };
-  }, []);
+  }, [currentLocation]);
 
   const filteredTutors = useMemo(() => {
     let results = tutors.filter((tutor) => {
@@ -295,7 +320,9 @@ function TutorSearch() {
               <p>
                 {filteredTutors.length}{' '}
                 {filteredTutors.length === 1 ? 'tutor' : 'tutors'} found
-                for your preferences
+                {currentLocation
+                  ? ' near your current location'
+                  : ' for your preferences'}
               </p>
             </div>
 
@@ -339,7 +366,7 @@ function TutorSearch() {
                     {tutor.verified && (
                       <span
                         className="tutor-result-verified"
-                        title="Sample verified status"
+                        title="Approved tutor profile"
                       >
                         <BadgeCheck size={17} />
                       </span>
@@ -347,6 +374,14 @@ function TutorSearch() {
                   </div>
 
                   <p className="tutor-result-subject">{tutor.subject}</p>
+                  <div className="tutor-result-approved-expertise">
+                    {tutor.verifiedExpertise.map((item) => (
+                      <p key={item.subject}>
+                        <strong>{item.subject}:</strong>{' '}
+                        {item.topics.length ? item.topics.join(', ') : 'Topics not listed'}
+                      </p>
+                    ))}
+                  </div>
 
                   <p className="tutor-result-qualification">
                     <GraduationCap size={15} />
@@ -357,6 +392,14 @@ function TutorSearch() {
                     <Clock size={15} />
                     {tutor.experience}
                   </p>
+                  {Number.isFinite(tutor.distanceMeters) && (
+                    <p className="tutor-result-distance">
+                      <MapPin size={15} />
+                      {tutor.distanceMeters < 1000
+                        ? `${Math.round(tutor.distanceMeters)} m away`
+                        : `${(tutor.distanceMeters / 1000).toFixed(1)} km away`}
+                    </p>
+                  )}
 
                   <p className="tutor-result-bio">{tutor.bio}</p>
 
@@ -418,7 +461,7 @@ function TutorSearch() {
           )}
         </section>
 
-        <div className="tutor-search-demo-note">
+        <div className="tutor-search-note">
           Tutor results are loaded from approved, active TutorRush profiles.
         </div>
       </div>

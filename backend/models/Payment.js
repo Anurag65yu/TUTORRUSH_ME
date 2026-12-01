@@ -2,9 +2,9 @@ import mongoose from "mongoose";
 
 const paymentSchema = new mongoose.Schema(
   {
-    bookingId: {
+    appointmentId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Booking",
+      ref: "Appointment",
       required: true,
       index: true,
     },
@@ -18,7 +18,7 @@ const paymentSchema = new mongoose.Schema(
 
     provider: {
       type: String,
-      enum: ["RAZORPAY"],
+      enum: ["RAZORPAY", "DEMO"],
       required: true,
     },
 
@@ -125,6 +125,6 @@ paymentSchema.index(
   }
 );
 
-paymentSchema.index({ bookingId: 1, createdAt: -1 });
+paymentSchema.index({ appointmentId: 1, createdAt: -1 });
 
 export default mongoose.model("Payment", paymentSchema);

@@ -2,9 +2,9 @@ import mongoose from "mongoose";
 
 const reviewSchema = new mongoose.Schema(
   {
-    bookingId: {
+    appointmentId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Booking",
+      ref: "Appointment",
       required: true,
       unique: true,
     },

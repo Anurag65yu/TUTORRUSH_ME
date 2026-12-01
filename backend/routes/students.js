@@ -3,6 +3,7 @@ import { HttpError, publicUser } from "../utils/http.js";
 import express from "express";
 import Student from "../models/Student.js";
 import User from "../models/User.js";
+import { validateCoordinates } from "../utils/location.js";
 
 const router = express.Router();
 const studentFields = [
@@ -38,6 +39,7 @@ router.put(
     if (!Object.keys(update).length) {
       throw new HttpError(400, "Provide at least one student profile field.");
     }
+    if (update.location) validateCoordinates(update.location);
     const profile = await Student.findOneAndUpdate(
       { userId: req.user.id },
       { $set: update, $setOnInsert: { userId: req.user.id } },

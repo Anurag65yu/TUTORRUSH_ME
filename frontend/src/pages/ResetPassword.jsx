@@ -23,7 +23,11 @@ function ResetPassword() {
     setError('');
     try {
       const { data } = await api.post('/auth/reset-password', { token, password });
-      setNotice(data.message);
+      setNotice(
+        data.securityNoticeSent === false
+          ? `${data.message} We could not send the security confirmation email.`
+          : data.message,
+      );
     } catch (requestError) {
       setError(errorMessage(requestError, 'Unable to reset your password.'));
     } finally {

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 
 import MainLayout from '../layouts/MainLayout.jsx';
+import { api, errorMessage } from '../services/api.js';
 
 function Contact() {
   const [formData, setFormData] = useState({
@@ -17,7 +18,9 @@ function Contact() {
     message: ''
   });
 
-  const [submitted, setSubmitted] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -27,15 +30,23 @@ function Contact() {
       [name]: value
     }));
 
-    setSubmitted(false);
+    setNotice('');
+    setError('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-
-    // Demo only. Connect this form to the backend contact API later.
-    // The form is kept filled so no typed message is lost.
-    setSubmitted(true);
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.post('/contact', formData);
+      setNotice(data.message);
+      setFormData({ name: '', email: '', subject: '', message: '' });
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to send your message.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -120,13 +131,8 @@ function Contact() {
               Fill in the details below.
             </p>
 
-            {submitted && (
-              <div className="contact-success" role="status">
-                Your message was not sent. This demo is not connected to a
-                server yet, so please email us at support@tutorrush.com
-                instead.
-              </div>
-            )}
+            {notice && <div className="contact-success" role="status">{notice}</div>}
+            {error && <div className="auth-error" role="alert">{error}</div>}
 
             <form onSubmit={handleSubmit}>
               <div className="form-group">
@@ -190,8 +196,9 @@ function Contact() {
               <button
                 type="submit"
                 className="btn btn-primary contact-submit"
+                disabled={loading}
               >
-                Send Message <Send size={18} />
+                {loading ? 'Sending...' : 'Send Message'} <Send size={18} />
               </button>
             </form>
           </div>

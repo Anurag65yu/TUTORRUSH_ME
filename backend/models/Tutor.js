@@ -10,11 +10,13 @@ const qualificationSchema = new mongoose.Schema(
     },
     institution: {
       type: String,
+      required: true,
       trim: true,
       maxlength: 200,
     },
     year: {
       type: Number,
+      required: true,
       min: 1950,
       max: 2100,
     },
@@ -22,8 +24,48 @@ const qualificationSchema = new mongoose.Schema(
       type: String,
       select: false,
     },
+    documentName: {
+      type: String,
+      select: false,
+      maxlength: 200,
+    },
+    documentMimeType: {
+      type: String,
+      select: false,
+      enum: ["application/pdf", "image/jpeg", "image/png"],
+    },
+    documentSizeBytes: {
+      type: Number,
+      select: false,
+      min: 1,
+      max: 5 * 1024 * 1024,
+    },
+    documentUploadedAt: {
+      type: Date,
+      select: false,
+    },
   },
   { _id: true }
+);
+
+const identityDocumentSchema = new mongoose.Schema(
+  {
+    reference: { type: String, select: false },
+    name: { type: String, select: false, maxlength: 200 },
+    mimeType: {
+      type: String,
+      select: false,
+      enum: ["application/pdf", "image/jpeg", "image/png"],
+    },
+    sizeBytes: {
+      type: Number,
+      select: false,
+      min: 1,
+      max: 5 * 1024 * 1024,
+    },
+    uploadedAt: { type: Date, select: false },
+  },
+  { _id: false }
 );
 
 const expertiseSchema = new mongoose.Schema(
@@ -121,6 +163,11 @@ const tutorSchema = new mongoose.Schema(
       default: [],
     },
 
+    identityDocument: {
+      type: identityDocumentSchema,
+      default: undefined,
+    },
+
     qualificationVerification: {
       type: [qualificationVerificationSchema],
       default: [],
@@ -175,7 +222,6 @@ const tutorSchema = new mongoose.Schema(
     availability: {
       timeZone: {
         type: String,
-        required: true,
         validate: {
           validator: value => {
             try {
@@ -205,6 +251,7 @@ const tutorSchema = new mongoose.Schema(
         },
         coordinates: {
           type: [Number],
+          default: undefined,
           validate: {
             validator: function (value) {
               return (
@@ -229,6 +276,33 @@ const tutorSchema = new mongoose.Schema(
       required: true,
     },
 
+    applicationStatus: {
+      type: String,
+      enum: [
+        "DRAFT",
+        "SUBMITTED",
+        "INTERVIEW_SCHEDULED",
+        "INTERVIEW_COMPLETED",
+        "APPROVED",
+        "REJECTED",
+        "REMOVED",
+      ],
+      default() {
+        if (this.verificationStatus === "APPROVED") return "APPROVED";
+        if (this.verificationStatus === "REJECTED") return "REJECTED";
+        return "SUBMITTED";
+      },
+      required: true,
+    },
+
+    applicationSubmittedAt: Date,
+
+    interview: {
+      scheduledAt: Date,
+      meetingUrl: { type: String, trim: true, maxlength: 2000 },
+      scheduledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    },
+
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -237,6 +311,12 @@ const tutorSchema = new mongoose.Schema(
     reviewedAt: Date,
 
     rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+    },
+
+    removalReason: {
       type: String,
       trim: true,
       maxlength: 1000,
@@ -263,7 +343,19 @@ const tutorSchema = new mongoose.Schema(
       required: true,
     },
 
-    bookingLockVersion: {
+    acceptingRequests: {
+      type: Boolean,
+      default: false,
+      required: true,
+    },
+
+    appointmentLockVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+
+    payoutLockVersion: {
       type: Number,
       default: 0,
       select: false,

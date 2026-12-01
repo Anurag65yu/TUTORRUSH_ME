@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   GraduationCap,
   User,
@@ -16,7 +16,6 @@ import { api, errorMessage } from '../services/api.js';
 const MIN_PASSWORD_LENGTH = 12;
 
 function Register() {
-  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -29,6 +28,9 @@ function Register() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendNotice, setResendNotice] = useState('');
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -71,11 +73,27 @@ function Register() {
         role: formData.role.toUpperCase(),
       });
       setNotice(data.message);
-      setTimeout(() => navigate('/login'), 2500);
+      setRegisteredEmail(formData.email.trim());
     } catch (requestError) {
       setError(errorMessage(requestError, 'Unable to create your account.'));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResending(true);
+    setError('');
+    setResendNotice('');
+    try {
+      const { data } = await api.post('/auth/resend-verification', {
+        email: registeredEmail,
+      });
+      setResendNotice(data.message);
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to resend the verification email.'));
+    } finally {
+      setResending(false);
     }
   };
 
@@ -138,11 +156,21 @@ function Register() {
 
               {notice && (
                 <div className="auth-success" role="status">
-                  {notice} You can sign in after verifying your email.
+                  {notice}
+                  <p>You can sign in after verifying your email.</p>
+                  <button
+                    className="auth-small-link auth-resend-link"
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={resending}
+                  >
+                    {resending ? 'Sending…' : 'Resend verification email'}
+                  </button>
+                  {resendNotice && <p>{resendNotice}</p>}
                 </div>
               )}
 
-              <form onSubmit={handleSubmit}>
+              <form onSubmit={handleSubmit} hidden={Boolean(notice)}>
                 <div className="form-group">
                   <label htmlFor="register-role">I want to join as</label>
                   <select
@@ -259,7 +287,7 @@ function Register() {
                 <Link to="/login">Login</Link>
               </p>
 
-              <p className="auth-demo-note">
+              <p className="auth-helper-note">
                 We will send a verification link to secure your new account.
               </p>
             </div>

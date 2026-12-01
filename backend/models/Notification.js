@@ -11,11 +11,11 @@ const notificationSchema = new mongoose.Schema(
     type: {
       type: String,
       enum: [
-        "BOOKING_REQUEST",
-        "BOOKING_ACCEPTED",
-        "BOOKING_REJECTED",
-        "BOOKING_CONFIRMED",
-        "BOOKING_CANCELLED",
+        "APPOINTMENT_REQUEST",
+        "APPOINTMENT_ACCEPTED",
+        "APPOINTMENT_REJECTED",
+        "APPOINTMENT_CONFIRMED",
+        "APPOINTMENT_CANCELLED",
         "SESSION_EVENT",
         "PAYMENT_EVENT",
         "TUTOR_VERIFICATION",
@@ -41,7 +41,7 @@ const notificationSchema = new mongoose.Schema(
     relatedEntityType: {
       type: String,
       enum: [
-        "BOOKING",
+        "APPOINTMENT",
         "PAYMENT",
         "SESSION",
         "TUTOR",

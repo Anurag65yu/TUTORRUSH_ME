@@ -42,7 +42,17 @@ function sessionExpired() {
 }
 
 function errorMessage(error, fallback = 'Something went wrong. Please try again.') {
-  if (error?.response?.data?.error) return error.response.data.error;
+  const responseError = error?.response?.data;
+  if (responseError?.error) {
+    const details = Array.isArray(responseError.details)
+      ? responseError.details
+        .map(detail => [detail.field, detail.message].filter(Boolean).join(': '))
+        .filter(Boolean)
+      : [];
+    return details.length
+      ? `${responseError.error} ${details.join('; ')}`
+      : responseError.error;
+  }
   if (error?.code === 'ECONNABORTED') return 'The request timed out. Please try again.';
   if (error?.request) return 'Unable to reach TutorRush. Check that the API is running.';
   return error?.message || fallback;
@@ -58,7 +68,9 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const request = error.config;
-    const isAuthRequest = request?.url?.startsWith('/auth/');
+    const isAuthRequest = /^\/auth\/(?:login|register|verify-email|resend-verification|refresh|logout|forgot-password|reset-password)(?:$|[/?])/.test(
+      request?.url || ''
+    );
     const refreshToken = getRefreshToken();
 
     if (

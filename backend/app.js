@@ -25,7 +25,7 @@ app.use((req, res, next) => {
     res.set("Access-Control-Allow-Origin", origin);
     res.vary("Origin");
     res.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
-    res.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, OPTIONS");
+    res.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
   }
   if (req.method === "OPTIONS") {
     return res.sendStatus(204);
@@ -45,6 +45,15 @@ app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 30,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  })
+);
+app.use(
+  "/api/contact",
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
     standardHeaders: "draft-8",
     legacyHeaders: false,
   })

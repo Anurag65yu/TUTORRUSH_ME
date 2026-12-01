@@ -1,6 +1,6 @@
 
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Star,
@@ -9,88 +9,124 @@ import {
   BriefcaseBusiness,
   Clock,
   Video,
-  MessageCircle,
-  Phone,
   CalendarDays,
   BookOpen,
   BadgeCheck
 } from 'lucide-react';
 import StudentLayout from '../../layouts/StudentLayout.jsx';
-
-const sampleTutors = [
-  {
-    id: '1',
-    name: 'Priya Sharma',
-    subject: 'Mathematics',
-    qualification: 'M.Sc. Mathematics',
-    experience: '5 years',
-    rating: 4.9,
-    reviews: 124,
-    hourlyRate: 500,
-    mode: 'Both',
-    location: 'Lucknow, Uttar Pradesh',
-    bio: 'I help students understand mathematical concepts through practical examples, interactive sessions, and structured practice.',
-    topics: ['Algebra', 'Calculus', 'Trigonometry', 'Coordinate Geometry'],
-    languages: ['English', 'Hindi']
-  },
-  {
-    id: '2',
-    name: 'Rahul Verma',
-    subject: 'Computer Science',
-    qualification: 'B.Tech in Computer Science',
-    experience: '3 years',
-    rating: 4.8,
-    reviews: 86,
-    hourlyRate: 600,
-    mode: 'Online',
-    location: 'Lucknow, Uttar Pradesh',
-    bio: 'I teach programming and computer science concepts with hands-on examples, coding exercises, and step-by-step explanations.',
-    topics: ['C Programming', 'Java', 'Data Structures', 'DBMS'],
-    languages: ['English', 'Hindi']
-  },
-  {
-    id: '3',
-    name: 'Neha Singh',
-    subject: 'Physics',
-    qualification: 'M.Sc. Physics',
-    experience: '4 years',
-    rating: 4.7,
-    reviews: 72,
-    hourlyRate: 450,
-    mode: 'Both',
-    location: 'Lucknow, Uttar Pradesh',
-    bio: 'My teaching approach focuses on building strong fundamentals and making difficult physics concepts easier to understand.',
-    topics: ['Mechanics', 'Optics', 'Electricity', 'Modern Physics'],
-    languages: ['English', 'Hindi']
-  }
-];
+import { api, errorMessage } from '../../services/api.js';
 
 function TutorProfile() {
   const { id } = useParams();
-  const location = useLocation();
   const navigate = useNavigate();
-  const [notice, setNotice] = useState('');
+  const [tutor, setTutor] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [appointmentFormOpen, setAppointmentFormOpen] = useState(false);
+  const [requirements, setRequirements] = useState([]);
+  const [requirementId, setRequirementId] = useState('');
+  const [scheduledDate, setScheduledDate] = useState('');
+  const [scheduledTime, setScheduledTime] = useState('');
+  const [teachingMode, setTeachingMode] = useState('');
+  const [location, setLocation] = useState('');
+  const [appointmentError, setAppointmentError] = useState('');
+  const [appointmentNotice, setAppointmentNotice] = useState('');
+  const [appointmentLoading, setAppointmentLoading] = useState(false);
+  const [needsRequirement, setNeedsRequirement] = useState(false);
 
-  const passedTutor = location.state?.tutor;
-  const tutor =
-    passedTutor ||
-    sampleTutors.find((item) => item.id === id) ||
-    sampleTutors[0];
+  useEffect(() => {
+    let active = true;
+    api.get(`/tutors/${id}`)
+      .then(({ data }) => {
+        if (!active) return;
+        const profile = data.profile;
+        const expertise = (profile.expertise || []).map((item) => ({
+          subject: item.subjectId?.name || 'Approved subject',
+          topics: [
+            ...(item.topicIds || []).map((topic) => topic.name),
+            ...(item.customTopics || []),
+          ],
+        }));
+        setTutor({
+          id: profile._id,
+          name: profile.userId?.name || 'Tutor',
+          subject: expertise.map((item) => item.subject).join(', ') || 'Subject expert',
+          expertise,
+          qualification: profile.qualifications?.[0]?.title || 'Not specified',
+          experience: `${profile.experienceYears || 0} years`,
+          rating: profile.ratingAverage,
+          reviews: profile.reviewCount,
+          hourlyRate: Math.round((profile.pricing?.hourlyRatePaise || 0) / 100),
+          mode: (profile.teachingModes || []).map((mode) => mode === 'ONLINE' ? 'Online' : 'Offline'),
+          location: [profile.location?.city, profile.location?.state].filter(Boolean).join(', '),
+          bio: profile.bio,
+        });
+      })
+      .catch((requestError) => {
+        if (active) setError(errorMessage(requestError, 'Unable to load this tutor profile.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [id]);
 
-  const handleContact = (method) => {
-    setNotice(
-      `${method} request selected. Live calling and messaging will be available after backend integration.`
-    );
-  };
-
-  const handleBooking = () => {
-    navigate('/student/bookings', {
-      state: {
-        selectedTutor: tutor,
-        message: `You selected ${tutor.name}. Booking functionality will be connected during backend integration.`
+  const openAppointmentForm = async () => {
+    setAppointmentError('');
+    setAppointmentNotice('');
+    setNeedsRequirement(false);
+    try {
+      const { data } = await api.get('/requirements');
+      const activeRequirements = data.requirements.filter((item) =>
+        ['ACTIVE', 'MATCHED'].includes(item.status)
+      );
+      setRequirements(activeRequirements);
+      if (activeRequirements.length) {
+        const firstRequirement = activeRequirements[0];
+        const eligibleModes = tutor.mode.filter((mode) =>
+          firstRequirement.teachingMode === 'EITHER' ||
+          firstRequirement.teachingMode === mode.toUpperCase()
+        );
+        setRequirementId(firstRequirement._id);
+        setTeachingMode(eligibleModes[0]?.toUpperCase() || '');
+        setLocation(tutor.location.split(',')[0] || '');
+        setAppointmentFormOpen(true);
+      } else {
+        setAppointmentError('Create an active learning requirement before requesting a session.');
+        setNeedsRequirement(true);
       }
-    });
+    } catch (requestError) {
+      setAppointmentError(errorMessage(requestError, 'Unable to load your learning requirements.'));
+    }
   };
+
+  const handleAppointmentSubmit = async (event) => {
+    event.preventDefault();
+    setAppointmentLoading(true);
+    setAppointmentError('');
+    try {
+      await api.post('/appointments', {
+        tutorId: tutor.id,
+        requirementId,
+        scheduledStart: new Date(`${scheduledDate}T${scheduledTime}`).toISOString(),
+        teachingMode,
+        ...(teachingMode === 'OFFLINE' ? { location: { city: location.trim() } } : {}),
+      });
+      setAppointmentNotice('Your appointment request has been sent to the tutor.');
+      setAppointmentFormOpen(false);
+    } catch (requestError) {
+      setAppointmentError(errorMessage(requestError, 'Unable to send your appointment request.'));
+    } finally {
+      setAppointmentLoading(false);
+    }
+  };
+
+  if (loading) {
+    return <StudentLayout><div className="tutor-profile-page">Loading tutor profile...</div></StudentLayout>;
+  }
+  if (error || !tutor) {
+    return <StudentLayout><div className="tutor-profile-page" role="alert">{error || 'Tutor profile not found.'}</div></StudentLayout>;
+  }
 
   return (
     <StudentLayout>
@@ -103,15 +139,6 @@ function TutorProfile() {
           <ArrowLeft size={18} />
           Back to tutors
         </button>
-
-        {notice && (
-          <div className="profile-notice" role="status">
-            {notice}
-            <button type="button" onClick={() => setNotice('')}>
-              Dismiss
-            </button>
-          </div>
-        )}
 
         <section className="tutor-profile-header card">
           <div className="tutor-profile-avatar">
@@ -140,7 +167,7 @@ function TutorProfile() {
 
           <div className="tutor-profile-price">
             <span>Starting from</span>
-            <strong>₹{tutor.hourlyRate ?? tutor.price ?? 500}</strong>
+            <strong>₹{tutor.hourlyRate}</strong>
             <span>per hour</span>
           </div>
         </section>
@@ -194,32 +221,33 @@ function TutorProfile() {
             </section>
 
             <section className="card tutor-detail-card">
-              <h2>Topics covered</h2>
-              <div className="tutor-topic-list">
-                {(tutor.topics || [tutor.subject]).map((topic) => (
-                  <span className="tutor-topic-tag" key={topic}>
-                    {topic}
-                  </span>
-                ))}
+              <h2>Approved subjects &amp; topics</h2>
+              <div className="tutor-approved-expertise">
+                {tutor.expertise.length ? tutor.expertise.map((item) => (
+                  <div className="tutor-approved-expertise-group" key={item.subject}>
+                    <strong>{item.subject}</strong>
+                    <div className="tutor-topic-list">
+                      {(item.topics.length ? item.topics : ['Topics not listed']).map((topic) => (
+                        <span className="tutor-topic-tag" key={topic}>
+                          {topic}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )) : (
+                  <div className="tutor-topic-list">
+                    <span className="tutor-topic-tag">No approved subjects listed</span>
+                  </div>
+                )}
               </div>
             </section>
 
-            <section className="card tutor-detail-card">
-              <h2>Languages</h2>
-              <div className="tutor-topic-list">
-                {(tutor.languages || ['English', 'Hindi']).map((language) => (
-                  <span className="tutor-topic-tag" key={language}>
-                    {language}
-                  </span>
-                ))}
-              </div>
-            </section>
           </div>
 
           <aside className="tutor-profile-sidebar">
-            <section className="card tutor-booking-card">
+            <section className="card tutor-appointment-card">
               <h2>Learn with {tutor.name?.split(' ')[0]}</h2>
-              <p>Choose a contact option or proceed to request a learning session.</p>
+              <p>Choose a time and send a appointment request.</p>
 
               <div className="tutor-mode-info">
                 {tutor.mode === 'Online' ? (
@@ -240,42 +268,84 @@ function TutorProfile() {
               <button
                 className="btn btn-primary tutor-action-button"
                 type="button"
-                onClick={handleBooking}
+                onClick={openAppointmentForm}
               >
                 <CalendarDays size={18} />
                 Request a session
               </button>
 
-              <button
-                className="btn btn-outline tutor-action-button"
-                type="button"
-                onClick={() => handleContact('Video call')}
-              >
-                <Video size={18} />
-                Contact by video
-              </button>
-
-              <button
-                className="btn btn-outline tutor-action-button"
-                type="button"
-                onClick={() => handleContact('Voice call')}
-              >
-                <Phone size={18} />
-                Contact by voice
-              </button>
-
-              <button
-                className="btn btn-outline tutor-action-button"
-                type="button"
-                onClick={() => handleContact('Message')}
-              >
-                <MessageCircle size={18} />
-                Send a message
-              </button>
-
-              <p className="tutor-booking-note">
-                Contact and booking actions are currently frontend demos.
-              </p>
+              {appointmentError && <div className="profile-notice" role="alert">{appointmentError}</div>}
+              {needsRequirement && (
+                <button
+                  className="btn btn-outline tutor-action-button"
+                  type="button"
+                  onClick={() => navigate('/student/requirements/new')}
+                >
+                  Create a learning requirement
+                </button>
+              )}
+              {appointmentNotice && (
+                <div className="profile-notice" role="status">
+                  {appointmentNotice} <button type="button" onClick={() => navigate('/student/appointments')}>View appointments</button>
+                </div>
+              )}
+              {appointmentFormOpen && (
+                <form className="tutor-session-request-form" onSubmit={handleAppointmentSubmit}>
+                  <div className="form-group">
+                    <label htmlFor="appointment-requirement">Learning requirement</label>
+                    <select
+                      id="appointment-requirement"
+                      value={requirementId}
+                      onChange={(event) => {
+                        const nextId = event.target.value;
+                        const nextRequirement = requirements.find((item) => item._id === nextId);
+                        const eligibleModes = tutor.mode.filter((mode) =>
+                          nextRequirement?.teachingMode === 'EITHER' ||
+                          nextRequirement?.teachingMode === mode.toUpperCase()
+                        );
+                        setRequirementId(nextId);
+                        setTeachingMode(eligibleModes[0]?.toUpperCase() || '');
+                      }}
+                      required
+                    >
+                      {requirements.map((item) => (
+                        <option key={item._id} value={item._id}>
+                          {item.customTopic || 'Learning request'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="appointment-date">Date</label>
+                    <input id="appointment-date" type="date" value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="appointment-time">Start time</label>
+                    <input id="appointment-time" type="time" value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="appointment-mode">Teaching mode</label>
+                    <select id="appointment-mode" value={teachingMode} onChange={(event) => setTeachingMode(event.target.value)} required>
+                      {tutor.mode.filter((mode) => {
+                        const requirement = requirements.find((item) => item._id === requirementId);
+                        return requirement?.teachingMode === 'EITHER' ||
+                          requirement?.teachingMode === mode.toUpperCase();
+                      }).map((mode) => (
+                        <option key={mode} value={mode.toUpperCase()}>{mode}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {teachingMode === 'OFFLINE' && (
+                    <div className="form-group">
+                      <label htmlFor="appointment-location">Meeting city</label>
+                      <input id="appointment-location" value={location} onChange={(event) => setLocation(event.target.value)} required />
+                    </div>
+                  )}
+                  <button className="btn btn-primary tutor-action-button" type="submit" disabled={appointmentLoading}>
+                    {appointmentLoading ? 'Sending...' : 'Send appointment request'}
+                  </button>
+                </form>
+              )}
             </section>
           </aside>
         </div>

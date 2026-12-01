@@ -4,15 +4,15 @@ import {
   GraduationCap,
   LayoutDashboard,
   UserRound,
-  Search,
+  Send,
   CalendarDays,
-  Star,
   Menu,
   X,
   LogOut,
   Home
 } from 'lucide-react';
 import AuthContext from '../context/AuthContext.jsx';
+import CurrentLocationIndicator from '../components/CurrentLocationIndicator.jsx';
 
 function StudentLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -26,9 +26,9 @@ function StudentLayout({ children }) {
       icon: LayoutDashboard
     },
     {
-      label: 'Find Tutors',
-      path: '/student/tutors',
-      icon: Search
+      label: 'Request a Tutor',
+      path: '/student/requirements/new',
+      icon: Send
     },
     {
       label: 'My Profile',
@@ -36,14 +36,9 @@ function StudentLayout({ children }) {
       icon: UserRound
     },
     {
-      label: 'My Bookings',
-      path: '/student/bookings',
+      label: 'My Appointments',
+      path: '/student/appointments',
       icon: CalendarDays
-    },
-    {
-      label: 'My Reviews',
-      path: '/student/reviews',
-      icon: Star
     }
   ];
 
@@ -133,8 +128,11 @@ function StudentLayout({ children }) {
             <p>Welcome to your learning space</p>
           </div>
 
-          <div className="student-topbar-avatar" title="Student">
-            <UserRound size={22} />
+          <div className="student-topbar-actions">
+            <CurrentLocationIndicator audience="student" />
+            <div className="student-topbar-avatar" title="Student">
+              <UserRound size={22} />
+            </div>
           </div>
         </header>
 

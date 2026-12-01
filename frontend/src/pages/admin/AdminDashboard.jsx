@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Users,
   GraduationCap,
@@ -10,124 +10,76 @@ import {
   ArrowRight,
   CheckCircle,
   AlertCircle,
-  XCircle,
   TrendingUp,
   Activity,
+  Wallet,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AdminLayout from '../../layouts/AdminLayout.jsx';
-
-const initialActivities = [
-  {
-    id: 1,
-    name: 'Rahul Sharma',
-    qualification: 'B.Tech Computer Science',
-    date: '10 Oct 2026',
-    status: 'pending',
-  },
-  {
-    id: 2,
-    name: 'Priya Verma',
-    qualification: 'M.Sc Mathematics',
-    date: '09 Oct 2026',
-    status: 'verified',
-  },
-  {
-    id: 3,
-    name: 'Aman Gupta',
-    qualification: 'B.Sc Physics',
-    date: '08 Oct 2026',
-    status: 'pending',
-  },
-  {
-    id: 4,
-    name: 'Sneha Singh',
-    qualification: 'MCA',
-    date: '07 Oct 2026',
-    status: 'rejected',
-  },
-];
-
-const recentBookings = [
-  {
-    id: 'TR-1001',
-    student: 'Ananya Mishra',
-    tutor: 'Priya Verma',
-    subject: 'Mathematics',
-    status: 'Confirmed',
-  },
-  {
-    id: 'TR-1002',
-    student: 'Rohit Kumar',
-    tutor: 'Rahul Sharma',
-    subject: 'Computer Science',
-    status: 'Pending',
-  },
-  {
-    id: 'TR-1003',
-    student: 'Meera Singh',
-    tutor: 'Aman Gupta',
-    subject: 'Physics',
-    status: 'Completed',
-  },
-];
+import { api, errorMessage } from '../../services/api.js';
 
 function AdminDashboard() {
-  const [activities, setActivities] = useState(initialActivities);
-  const [message, setMessage] = useState('');
+  const [overview, setOverview] = useState(null);
+  const [activities, setActivities] = useState([]);
+  const [recentAppointments, setRecentAppointments] = useState([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const pendingVerifications = overview?.stats.pendingTutors ?? 0;
+  const verifiedTutors = overview?.stats.approvedTutors ?? 0;
 
-  const pendingVerifications = activities.filter(
-    (activity) => activity.status === 'pending'
-  ).length;
-
-  const verifiedTutors = activities.filter(
-    (activity) => activity.status === 'verified'
-  ).length;
-
-  const handleVerification = (id, status) => {
-    const tutor = activities.find((activity) => activity.id === id);
-
-    if (!tutor || tutor.status !== 'pending') return;
-
-    setActivities((previous) =>
-      previous.map((activity) =>
-        activity.id === id ? { ...activity, status } : activity
-      )
-    );
-
-    setMessage(
-      `${tutor.name} marked as ${
-        status === 'verified' ? 'verified' : 'rejected'
-      } in this demo.`
-    );
-  };
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get('/admin/overview'),
+      api.get('/admin/tutors', { params: { status: 'SUBMITTED', limit: 5 } }),
+    ])
+      .then(([overviewResponse, tutorsResponse]) => {
+        if (!active) return;
+        setOverview(overviewResponse.data);
+        setRecentAppointments(overviewResponse.data.recentAppointments);
+        setActivities(tutorsResponse.data.tutors.map((tutor) => ({
+          id: tutor._id,
+          name: tutor.userId?.name || 'Tutor',
+          qualification: tutor.qualifications?.[0]?.title || 'Qualification not provided',
+          date: new Date(tutor.createdAt).toLocaleDateString('en-IN'),
+          status: 'pending',
+        })));
+      })
+      .catch((requestError) => {
+        if (active) setError(errorMessage(requestError, 'Unable to load the admin overview.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const stats = [
     {
       title: 'Total Students',
-      value: '248',
+      value: overview?.stats.students ?? '—',
       description: 'Registered student accounts',
       icon: Users,
       className: 'students',
     },
     {
       title: 'Registered Tutors',
-      value: '64',
-      description: 'Tutor accounts on the platform',
+      value: overview?.stats.tutors ?? '—',
+      description: 'Tutor profiles on the platform',
       icon: GraduationCap,
       className: 'tutors',
     },
     {
-      title: 'Total Bookings',
-      value: '186',
-      description: 'Learning sessions requested',
+      title: 'Total Appointments',
+      value: overview?.stats.appointments ?? '—',
+      description: 'Appointments requested',
       icon: CalendarCheck,
-      className: 'bookings',
+      className: 'appointments',
     },
     {
-      title: 'Platform Revenue',
-      value: '₹24,500',
-      description: 'Illustrative demo amount',
+      title: 'Completed Appointments',
+      value: overview?.stats.completedAppointments ?? '—',
+      description: 'Completed learning sessions',
       icon: IndianRupee,
       className: 'revenue',
     },
@@ -157,10 +109,22 @@ function AdminDashboard() {
             <ShieldCheck size={28} />
           </div>
 
+          {error && (
+            <div className="admin-dashboard-message" role="alert">
+              <AlertCircle size={18} />
+              <span>{error}</span>
+            </div>
+          )}
+          {loading && (
+            <div className="admin-dashboard-message" role="status">
+              Loading platform data...
+            </div>
+          )}
+
           <div>
             <h2>Welcome to TutorRush Admin</h2>
             <p>
-              Review tutor credentials, monitor bookings, and help
+              Review tutor credentials, monitor appointments, and help
               maintain a reliable learning community.
             </p>
           </div>
@@ -251,101 +215,63 @@ function AdminDashboard() {
                   </div>
 
                   <div className="admin-activity-actions">
-                    {activity.status === 'pending' ? (
-                      <>
-                        <button
-                          type="button"
-                          className="admin-mini-approve"
-                          title="Mark as verified"
-                          aria-label={`Verify ${activity.name}`}
-                          onClick={() =>
-                            handleVerification(
-                              activity.id,
-                              'verified'
-                            )
-                          }
-                        >
-                          <CheckCircle size={17} />
-                        </button>
-
-                        <button
-                          type="button"
-                          className="admin-mini-reject"
-                          title="Reject application"
-                          aria-label={`Reject ${activity.name}`}
-                          onClick={() =>
-                            handleVerification(
-                              activity.id,
-                              'rejected'
-                            )
-                          }
-                        >
-                          <XCircle size={17} />
-                        </button>
-                      </>
-                    ) : (
-                      <span
-                        className={`admin-activity-status ${activity.status}`}
-                      >
-                        {activity.status === 'verified' ? (
-                          <CheckCircle size={14} />
-                        ) : (
-                          <XCircle size={14} />
-                        )}
-
-                        {activity.status === 'verified'
-                          ? 'Verified'
-                          : 'Rejected'}
-                      </span>
-                    )}
+                    <span className="admin-activity-status pending">
+                      <Clock size={14} />
+                      Pending
+                    </span>
                   </div>
                 </div>
               ))}
+              {!loading && activities.length === 0 && (
+                <p>No tutor applications are awaiting review.</p>
+              )}
             </div>
           </section>
 
           <section className="admin-panel">
             <div className="admin-panel-heading">
               <div>
-                <h2>Recent Bookings</h2>
-                <p>Sample platform booking activity.</p>
+                <h2>Recent Appointments</h2>
+                <p>Most recently created appointments.</p>
               </div>
 
               <span className="admin-live-indicator">
                 <span />
-                Demo data
+                Live data
               </span>
             </div>
 
-            <div className="admin-booking-list">
-              {recentBookings.map((booking) => (
-                <div className="admin-booking-item" key={booking.id}>
-                  <div className="admin-booking-icon">
+            <div className="admin-appointment-list">
+              {recentAppointments.map((appointment) => (
+                <div className="admin-appointment-item" key={appointment._id}>
+                  <div className="admin-appointment-icon">
                     <CalendarCheck size={19} />
                   </div>
 
-                  <div className="admin-booking-info">
-                    <strong>{booking.id}</strong>
+                  <div className="admin-appointment-info">
+                    <strong>{String(appointment._id).slice(-8).toUpperCase()}</strong>
                     <span>
-                      {booking.student} → {booking.tutor}
+                      {appointment.studentId?.userId?.name || 'Student'} → {appointment.tutorId?.userId?.name || 'Tutor'}
                     </span>
-                    <small>{booking.subject}</small>
+                    <small>{appointment.requirementId?.subjectId?.name || appointment.requirementId?.customTopic || 'Learning request'}</small>
                   </div>
 
                   <span
-                    className={`admin-booking-status ${booking.status.toLowerCase()}`}
+                    className={`admin-appointment-status ${appointment.status.toLowerCase()}`}
                   >
-                    {booking.status}
+                    {appointment.status}
                   </span>
                 </div>
               ))}
+              {!loading && recentAppointments.length === 0 && (
+                <p>No appointments have been created yet.</p>
+              )}
             </div>
 
-            <div className="admin-booking-footer">
+            <div className="admin-appointment-footer">
               <AlertCircle size={17} />
               <p>
-                Booking records and totals will come from the backend
-                after integration.
+                Appointment records are loaded from the platform API.
               </p>
             </div>
           </section>
@@ -370,7 +296,39 @@ function AdminDashboard() {
 
               <div>
                 <strong>Verify Tutors</strong>
-                <span>Review qualifications and certificates</span>
+                <span>Review tutor profiles and qualifications</span>
+              </div>
+
+              <ArrowRight size={18} />
+            </Link>
+
+            <Link
+              to="/admin/withdrawals"
+              className="admin-quick-action"
+            >
+              <div className="admin-quick-action-icon">
+                <Wallet size={23} />
+              </div>
+
+              <div>
+                <strong>Review Withdrawals</strong>
+                <span>Review tutor UPI and bank payout requests</span>
+              </div>
+
+              <ArrowRight size={18} />
+            </Link>
+
+            <Link
+              to="/admin/sessions"
+              className="admin-quick-action"
+            >
+              <div className="admin-quick-action-icon">
+                <Activity size={23} />
+              </div>
+
+              <div>
+                <strong>Session Monitoring</strong>
+                <span>Review live sessions and session history</span>
               </div>
 
               <ArrowRight size={18} />
@@ -393,36 +351,13 @@ function AdminDashboard() {
               </div>
 
               <div>
-                <strong>Manage Bookings</strong>
+                <strong>Manage Appointments</strong>
                 <span>Planned for a future version</span>
               </div>
             </div>
           </div>
         </section>
 
-        {message && (
-          <div className="admin-dashboard-message" role="status">
-            <span>{message}</span>
-
-            <button
-              type="button"
-              onClick={() => setMessage('')}
-              aria-label="Dismiss message"
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        <div className="admin-demo-disclaimer">
-          <AlertCircle size={18} />
-          <p>
-            <strong>Frontend demonstration:</strong> Statistics and
-            booking records are illustrative sample data. Verification
-            actions update the page state only and are not persisted to
-            a server.
-          </p>
-        </div>
       </div>
     </AdminLayout>
   );

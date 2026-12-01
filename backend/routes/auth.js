@@ -1,11 +1,27 @@
 import { requireAuth } from "../middleware/auth.js";
 import { createSession, hashToken, randomToken } from "../utils/auth.js";
-import { accountLink, sendAccountLink } from "../utils/mail.js";
+import {
+  accountLink,
+  sendAccountLink,
+  sendPasswordChangedEmail,
+  sendVerificationEmail,
+} from "../utils/mail.js";
 import { HttpError, publicUser } from "../utils/http.js";
 import bcrypt from "bcryptjs";
 import express from "express";
 import AuthSession from "../models/AuthSession.js";
+import mongoose from "mongoose";
+import Appointment from "../models/Appointment.js";
+import LearningRequirement from "../models/LearningRequirement.js";
+import Notification from "../models/Notification.js";
+import Payment from "../models/Payment.js";
+import Review from "../models/Review.js";
+import Session from "../models/Session.js";
+import Student from "../models/Student.js";
+import Tutor from "../models/Tutor.js";
 import User from "../models/User.js";
+import { getPrivateDocumentsBucket } from "../utils/supabaseStorage.js";
+import { randomBytes } from "node:crypto";
 
 const router = express.Router();
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
@@ -28,6 +44,16 @@ function validRole(role) {
   return role === "STUDENT" || role === "TUTOR";
 }
 
+async function sendPasswordChangeNotice(user) {
+  try {
+    await sendPasswordChangedEmail({ to: user.email, name: user.name });
+    return true;
+  } catch (error) {
+    console.error("Password changed, but the security email could not be sent:", error.message);
+    return false;
+  }
+}
+
 router.post("/register", async (req, res) => {
   const { name, email, password, role } = req.body || {};
   validatePassword(password);
@@ -47,10 +73,9 @@ router.post("/register", async (req, res) => {
   });
 
   try {
-    await sendAccountLink({
+    await sendVerificationEmail({
       to: user.email,
-      subject: "Verify your TutorRush email",
-      heading: "Verify your TutorRush email address.",
+      name: user.name,
       url: accountLink("/verify-email", verificationToken),
       expiry: "24 hours",
     });
@@ -82,6 +107,31 @@ router.post("/verify-email", async (req, res) => {
   user.emailVerificationExpiresAt = undefined;
   await user.save();
   res.json({ message: "Email address verified." });
+});
+
+router.post("/resend-verification", async (req, res) => {
+  const email = req.body?.email;
+  if (typeof email !== "string" || !email.trim()) {
+    throw new HttpError(400, "A valid email is required.");
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
+  if (user && !user.emailVerified && user.accountStatus === "ACTIVE") {
+    const token = randomToken();
+    user.emailVerificationTokenHash = hashToken(token);
+    user.emailVerificationExpiresAt = new Date(Date.now() + EMAIL_VERIFY_TTL_MS);
+    await user.save();
+    await sendVerificationEmail({
+      to: user.email,
+      name: user.name,
+      url: accountLink("/verify-email", token),
+      expiry: "24 hours",
+    });
+  }
+
+  res.json({
+    message: "If the account needs verification, a new link has been sent.",
+  });
 });
 
 router.post("/login", async (req, res) => {
@@ -199,14 +249,22 @@ router.post("/reset-password", async (req, res) => {
     { userId: user._id, revokedAt: null },
     { $set: { revokedAt: new Date() } }
   );
-  res.json({ message: "Password has been reset. Sign in again." });
+  const securityNoticeSent = await sendPasswordChangeNotice(user);
+  res.json({
+    message: "Password has been reset. Sign in again.",
+    securityNoticeSent,
+  });
 });
 
 router.post("/change-password", requireAuth, async (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
   validatePassword(newPassword);
   const user = await User.findById(req.user.id).select("+passwordHash");
-  if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+  if (
+    typeof currentPassword !== "string" ||
+    !user ||
+    !(await bcrypt.compare(currentPassword, user.passwordHash))
+  ) {
     throw new HttpError(401, "Current password is incorrect.");
   }
 
@@ -216,7 +274,11 @@ router.post("/change-password", requireAuth, async (req, res) => {
     { userId: user._id, revokedAt: null },
     { $set: { revokedAt: new Date() } }
   );
-  res.json({ message: "Password changed. Sign in again." });
+  const securityNoticeSent = await sendPasswordChangeNotice(user);
+  res.json({
+    message: "Password changed. Sign in again.",
+    securityNoticeSent,
+  });
 });
 
 router.get("/me", requireAuth, async (req, res) => {
@@ -233,12 +295,312 @@ router.patch("/me", requireAuth, async (req, res) => {
   if (!Object.keys(update).length) {
     throw new HttpError(400, "Provide a name or phone number to update.");
   }
+  const lockedTutorApplication = await Tutor.exists({
+    userId: req.user.id,
+    applicationStatus: {
+      $in: ["SUBMITTED", "INTERVIEW_SCHEDULED", "INTERVIEW_COMPLETED", "REJECTED", "REMOVED"],
+    },
+  });
+  if (lockedTutorApplication) {
+    throw new HttpError(409, "Account details are locked while your application is under review or tutor access is closed.");
+  }
   const user = await User.findByIdAndUpdate(
     req.user.id,
     { $set: update },
     { new: true, runValidators: true }
   );
   res.json({ user: publicUser(user) });
+});
+
+router.delete("/account", requireAuth, async (req, res) => {
+  const password = req.body?.password;
+  if (typeof password !== "string" || !password) {
+    throw new HttpError(400, "Your current password is required.");
+  }
+
+  const user = await User.findById(req.user.id).select("+passwordHash");
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    throw new HttpError(401, "Current password is incorrect.");
+  }
+
+  const [student, tutor] = await Promise.all([
+    Student.findOne({ userId: user._id }).select("_id"),
+    Tutor.findOne({ userId: user._id })
+      .select("+identityDocument.reference +qualifications.documentReference"),
+  ]);
+  const participantFilters = [
+    ...(student ? [{ studentId: student._id }] : []),
+    ...(tutor ? [{ tutorId: tutor._id }] : []),
+  ];
+  const activeAppointmentStates = [
+    "PENDING",
+    "ACCEPTED",
+    "CONFIRMED",
+    "IN_PROGRESS",
+    "SESSION_COMPLETED",
+  ];
+  if (participantFilters.length) {
+    const activeAppointment = await Appointment.exists({
+      $or: participantFilters.map(filter => ({
+        ...filter,
+        status: { $in: activeAppointmentStates },
+      })),
+    });
+    const pendingRefund = await Appointment.exists({
+      $or: participantFilters.map(filter => ({
+        ...filter,
+        paymentStatus: "REFUND_PENDING",
+      })),
+    });
+    if (activeAppointment || pendingRefund) {
+      throw new HttpError(
+        409,
+        "Resolve active appointments and pending refunds before deleting your account."
+      );
+    }
+  }
+  if (await Payment.exists({
+    payerId: user._id,
+    status: { $in: ["CREATED", "PENDING", "REFUND_PENDING"] },
+  })) {
+    throw new HttpError(
+      409,
+      "Resolve pending payments or refunds before deleting your account."
+    );
+  }
+
+  const documentPaths = (tutor?.qualifications || [])
+    .map(qualification => qualification.documentReference)
+    .filter(Boolean);
+  if (tutor?.identityDocument?.reference) {
+    documentPaths.push(tutor.identityDocument.reference);
+  }
+  const session = await mongoose.startSession();
+  const replacementPasswordHash = await bcrypt.hash(
+    randomBytes(48).toString("base64url"),
+    12
+  );
+
+  try {
+    await session.withTransaction(async () => {
+      if (participantFilters.length) {
+        const unresolvedAppointment = await Appointment.exists({
+          $or: participantFilters.map(filter => ({
+            ...filter,
+            status: { $in: activeAppointmentStates },
+          })),
+        }).session(session);
+        const unresolvedRefund = await Appointment.exists({
+          $or: participantFilters.map(filter => ({
+            ...filter,
+            paymentStatus: "REFUND_PENDING",
+          })),
+        }).session(session);
+        const unresolvedPayment = await Payment.exists({
+          payerId: user._id,
+          status: { $in: ["CREATED", "PENDING", "REFUND_PENDING"] },
+        }).session(session);
+        if (unresolvedAppointment || unresolvedRefund || unresolvedPayment) {
+          throw new HttpError(
+            409,
+            "Resolve active appointments and pending refunds before deleting your account."
+          );
+        }
+      }
+
+      const appointments = participantFilters.length
+        ? await Appointment.find({ $or: participantFilters })
+          .select("studentId tutorId requirementId")
+          .session(session)
+          .lean()
+        : [];
+      const requirementIds = [...new Set(
+        appointments.map(appointment => String(appointment.requirementId))
+      )];
+      const studentHasHistory = Boolean(student) && (
+        appointments.some(appointment => String(appointment.studentId) === String(student._id)) ||
+        await Review.exists({ studentId: student._id }).session(session)
+      );
+      const tutorHasHistory = Boolean(tutor) && (
+        appointments.some(appointment => String(appointment.tutorId) === String(tutor._id)) ||
+        await Review.exists({ tutorId: tutor._id }).session(session)
+      );
+
+      if (student) {
+        await Review.updateMany(
+          { studentId: student._id },
+          { $set: { comment: "" } },
+          { session }
+        );
+        if (studentHasHistory) {
+          await Student.updateOne(
+            { _id: student._id },
+            {
+              $set: {
+                educationLevel: "OTHER",
+                institution: "",
+                subjects: [],
+                learningPreferences: "",
+                preferredTeachingModes: [],
+              },
+              $unset: { location: "" },
+            },
+            { session }
+          );
+          await LearningRequirement.deleteMany({
+            studentId: student._id,
+            _id: { $nin: requirementIds },
+          }, { session });
+          await LearningRequirement.updateMany(
+            {
+              studentId: student._id,
+              _id: { $in: requirementIds },
+              topicId: { $exists: true },
+            },
+            {
+              $set: { description: "Details removed at the account owner's request." },
+              $unset: {
+                customTopic: "",
+                location: "",
+              },
+            },
+            { session }
+          );
+          await LearningRequirement.updateMany(
+            {
+              studentId: student._id,
+              _id: { $in: requirementIds },
+              topicId: { $exists: false },
+            },
+            {
+              $set: {
+                customTopic: "Details removed at the account owner's request.",
+                description: "Details removed at the account owner's request.",
+              },
+              $unset: { location: "" },
+            },
+            { session }
+          );
+        } else {
+          await LearningRequirement.deleteMany({ studentId: student._id }, { session });
+          await Student.deleteOne({ _id: student._id }, { session });
+        }
+      }
+
+      if (tutor) {
+        if (tutorHasHistory) {
+          await Tutor.updateOne(
+            { _id: tutor._id },
+            {
+              $set: {
+                bio: "",
+                qualifications: [],
+                qualificationVerification: [],
+                expertise: [],
+                experienceYears: 0,
+                teachingModes: ["ONLINE"],
+                pricing: { hourlyRatePaise: 1, currency: "INR" },
+                profileStatus: "INACTIVE",
+                acceptingRequests: false,
+              },
+              $unset: {
+                availability: "",
+                location: "",
+                interview: "",
+                rejectionReason: "",
+              },
+            },
+            { session }
+          );
+        } else {
+          await Tutor.deleteOne({ _id: tutor._id }, { session });
+        }
+      }
+
+      if (participantFilters.length) {
+        await Appointment.updateMany(
+          { $or: participantFilters },
+          {
+            $unset: {
+              "location.city": "",
+              "location.state": "",
+              "location.country": "",
+              "location.address": "",
+              cancellationReason: "",
+            },
+          },
+          { session }
+        );
+        const appointmentIds = appointments.map(appointment => appointment._id);
+        await Session.updateMany(
+          { appointmentId: { $in: appointmentIds } },
+          {
+            $unset: {
+              meetingProvider: "",
+              meetingReference: "",
+              joinAllowedFrom: "",
+              joinAllowedUntil: "",
+              "location.city": "",
+              "location.state": "",
+              "location.country": "",
+              "location.address": "",
+            },
+          },
+          { session }
+        );
+      }
+
+      await AuthSession.deleteMany({ userId: user._id }, { session });
+      await Notification.deleteMany({ userId: user._id }, { session });
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            name: "Deleted account",
+            email: `deleted-${user._id}@deleted.tutorrush.invalid`,
+            passwordHash: replacementPasswordHash,
+            accountStatus: "DEACTIVATED",
+            roles: [],
+          },
+          $unset: {
+            phone: "",
+            emailVerificationTokenHash: "",
+            emailVerificationExpiresAt: "",
+            passwordResetTokenHash: "",
+            passwordResetExpiresAt: "",
+          },
+        },
+        { session }
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  if (documentPaths.length) {
+    try {
+      const { client, bucketName } = await getPrivateDocumentsBucket();
+      const { error } = await client.storage.from(bucketName).remove(documentPaths);
+      if (error) {
+        console.error("Unable to remove tutor documents after account deletion.");
+        throw new HttpError(
+          502,
+          "Your account was deleted, but some tutor documents could not be removed. Contact support."
+        );
+      }
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 502) throw error;
+      console.error("Unable to remove tutor documents after account deletion.");
+      throw new HttpError(
+        502,
+        "Your account was deleted, but some tutor documents could not be removed. Contact support."
+      );
+    }
+  }
+
+  res.json({
+    message: "Your account was deleted. Required transaction history was retained with personal details removed.",
+  });
 });
 
 export default router;

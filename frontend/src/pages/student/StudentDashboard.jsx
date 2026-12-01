@@ -1,6 +1,6 @@
+import { lazy, Suspense, useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Search,
   CalendarDays,
   BookOpen,
   UserRound,
@@ -8,93 +8,94 @@ import {
   MapPin,
   Video,
   ArrowRight,
-  Star,
   CheckCircle,
   GraduationCap,
-  MessageCircle,
+  Send,
 } from 'lucide-react';
 
 import StudentLayout from '../../layouts/StudentLayout.jsx';
+import AuthContext from '../../context/AuthContext.jsx';
+import { api, errorMessage } from '../../services/api.js';
 
-const stats = [
-  {
-    title: 'Upcoming Sessions',
-    value: '02',
-    icon: CalendarDays,
-    color: 'purple',
-  },
-  {
-    title: 'Tutors Contacted',
-    value: '08',
-    icon: MessageCircle,
-    color: 'orange',
-  },
-  {
-    title: 'Completed Sessions',
-    value: '12',
-    icon: CheckCircle,
-    color: 'green',
-  },
-];
-
-const recommendedTutors = [
-  {
-    id: 1,
-    name: 'Rahul Sharma',
-    subject: 'Mathematics',
-    qualification: 'B.Tech in Computer Science',
-    rating: '4.9',
-    price: '₹300',
-    mode: 'Online & Offline',
-    initials: 'RS',
-    color: 'purple',
-  },
-  {
-    id: 2,
-    name: 'Priya Verma',
-    subject: 'Physics',
-    qualification: 'M.Sc. in Physics',
-    rating: '4.8',
-    price: '₹350',
-    mode: 'Online',
-    initials: 'PV',
-    color: 'orange',
-  },
-  {
-    id: 3,
-    name: 'Aman Singh',
-    subject: 'Programming',
-    qualification: 'B.Tech in Information Technology',
-    rating: '4.7',
-    price: '₹400',
-    mode: 'Online & Offline',
-    initials: 'AS',
-    color: 'green',
-  },
-];
-
-const upcomingSessions = [
-  {
-    id: 1,
-    subject: 'Mathematics',
-    topic: 'Differential Equations',
-    tutor: 'Rahul Sharma',
-    date: 'Tomorrow',
-    time: '10:00 AM - 11:00 AM',
-    mode: 'Online',
-  },
-  {
-    id: 2,
-    subject: 'Physics',
-    topic: 'Laws of Motion',
-    tutor: 'Priya Verma',
-    date: '13 October',
-    time: '04:00 PM - 05:00 PM',
-    mode: 'Online',
-  },
-];
+const LiveLocationPanel = lazy(() => import('../../components/LiveLocationPanel.jsx'));
+const SessionLifecyclePanel = lazy(() => import('../../components/SessionLifecyclePanel.jsx'));
 
 function StudentDashboard() {
+  const { user } = useContext(AuthContext);
+  const [appointments, setAppointments] = useState([]);
+  const [requirements, setRequirements] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const loadDashboard = async () => {
+      try {
+        const [appointmentsResponse, requirementsResponse] = await Promise.all([
+          api.get('/appointments', { params: { limit: 100 } }),
+          api.get('/requirements', { params: { limit: 100 } }),
+        ]);
+        if (!active) return;
+        setAppointments(appointmentsResponse.data.appointments);
+        setRequirements(requirementsResponse.data.requirements);
+        setError('');
+      } catch (requestError) {
+        if (active) setError(errorMessage(requestError, 'Unable to load your dashboard.'));
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadDashboard();
+    const interval = window.setInterval(loadDashboard, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const upcomingAppointments = appointments.filter((appointment) =>
+    ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS'].includes(appointment.status)
+  );
+  const completedCount = appointments.filter((appointment) => appointment.status === 'COMPLETED').length;
+  const lifecycleAppointments = appointments.filter((appointment) =>
+    appointment.sessionId &&
+    !['CANCELLED', 'REJECTED'].includes(appointment.status) &&
+    !(appointment.status === 'COMPLETED' && appointment.paymentStatus === 'PAID')
+  ).slice(0, 3);
+  const activeRequirementCount = requirements.filter((item) => item.status === 'ACTIVE').length;
+  const stats = [
+    { title: 'Upcoming Sessions', value: upcomingAppointments.length, icon: CalendarDays, color: 'purple' },
+    { title: 'Open Requests', value: activeRequirementCount, icon: Send, color: 'orange' },
+    { title: 'Completed Sessions', value: completedCount, icon: CheckCircle, color: 'green' },
+  ];
+
+  const upcomingSessions = upcomingAppointments.slice(0, 3).map((appointment) => {
+    const start = new Date(appointment.scheduledStart);
+    const requirement = appointment.requirementId || {};
+    return {
+      id: appointment._id,
+      subject: requirement.subjectId?.name || 'Learning request',
+      topic: requirement.customTopic || requirement.description || 'Tutoring session',
+      tutor: appointment.tutorId?.userId?.name || 'Tutor',
+      date: start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+      time: start.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }),
+      mode: appointment.teachingMode === 'ONLINE' ? 'Online' : 'Offline',
+      sessionId: appointment.sessionId,
+      paymentStatus: appointment.paymentStatus,
+    };
+  });
+
+  const updateLifecycle = (appointmentId, update) => {
+    setAppointments(current => current.map(appointment => appointment._id !== appointmentId
+      ? appointment
+      : {
+        ...appointment,
+        status: update.status ?? appointment.status,
+        paymentStatus: update.paymentStatus ?? appointment.paymentStatus,
+        sessionId: update.sessionId ?? appointment.sessionId,
+      }));
+  };
+
   return (
     <StudentLayout>
       <div className="student-dashboard">
@@ -104,19 +105,18 @@ function StudentDashboard() {
               STUDENT DASHBOARD
             </span>
 
-            <h1>Welcome back, Student! 👋</h1>
+            <h1>Welcome back, {user?.name || 'Student'}!</h1>
 
             <p>
-              Ready to learn something new today? Find the right tutor
-              and get help with the topics that matter to you.
+              Tell us what you need help with. Verified tutors who are online can accept your request.
             </p>
 
             <Link
-              to="/student/tutors"
+              to="/student/requirements/new"
               className="btn btn-primary student-dashboard-main-button"
             >
-              <Search size={18} />
-              Find a Tutor
+              <Send size={18} />
+              Request a Tutor
               <ArrowRight size={17} />
             </Link>
           </div>
@@ -125,6 +125,9 @@ function StudentDashboard() {
             <GraduationCap size={90} strokeWidth={1.4} />
           </div>
         </section>
+
+        {error && <div className="student-dashboard-feedback" role="alert">{error}</div>}
+        {loading && <div className="student-dashboard-feedback" role="status">Loading your dashboard...</div>}
 
         <section className="student-dashboard-stats">
           {stats.map((stat) => {
@@ -157,28 +160,28 @@ function StudentDashboard() {
 
           <div className="student-dashboard-action-grid">
             <Link
-              to="/student/tutors"
+              to="/student/requirements/new"
               className="student-dashboard-action-card"
             >
               <div className="student-dashboard-action-icon purple">
-                <Search size={24} />
+                <Send size={24} />
               </div>
               <div>
-                <h3>Find Tutors</h3>
-                <p>Search by subject and topic.</p>
+                <h3>Request a Tutor</h3>
+                <p>Describe what you need and choose a session time.</p>
               </div>
               <ArrowRight size={19} className="student-dashboard-action-arrow" />
             </Link>
 
             <Link
-              to="/student/bookings"
+              to="/student/appointments"
               className="student-dashboard-action-card"
             >
               <div className="student-dashboard-action-icon orange">
                 <CalendarDays size={24} />
               </div>
               <div>
-                <h3>My Bookings</h3>
+                <h3>My Appointments</h3>
                 <p>View your learning sessions.</p>
               </div>
               <ArrowRight size={19} className="student-dashboard-action-arrow" />
@@ -200,62 +203,61 @@ function StudentDashboard() {
           </div>
         </section>
 
+        {upcomingAppointments.some((appointment) => appointment.teachingMode === 'OFFLINE') && (
+          <section className="student-dashboard-location-banners" aria-label="Live session locations">
+            {upcomingAppointments
+              .filter((appointment) => appointment.teachingMode === 'OFFLINE')
+              .map((appointment) => (
+                <Suspense key={appointment._id} fallback={<p>Loading live location...</p>}>
+                  <LiveLocationPanel
+                    appointmentId={appointment._id}
+                    otherParticipantLabel="Tutor"
+                    studentCoordinates={appointment.location?.coordinates?.coordinates || null}
+                  />
+                </Suspense>
+              ))}
+          </section>
+        )}
+
         <section className="student-dashboard-main-grid">
           <div className="student-dashboard-panel">
             <div className="student-dashboard-section-heading">
               <div>
-                <h2>Recommended Tutors</h2>
-                <p>Explore tutors who can help you learn.</p>
+                <h2>My Learning Requests</h2>
+                <p>Verified tutors can accept requests while they are online.</p>
               </div>
 
               <Link
-                to="/student/tutors"
+                to="/student/requirements/new"
                 className="student-dashboard-view-all"
               >
-                View all <ArrowRight size={16} />
+                New request <ArrowRight size={16} />
               </Link>
             </div>
 
-            <div className="student-dashboard-tutor-list">
-              {recommendedTutors.map((tutor) => (
-                <article
-                  className="student-dashboard-tutor-card"
-                  key={tutor.id}
-                >
-                  <div
-                    className={`student-dashboard-tutor-avatar ${tutor.color}`}
-                  >
-                    {tutor.initials}
+            <div className="student-dashboard-session-list">
+              {requirements.slice(0, 5).map((requirement) => (
+                <article className="student-dashboard-session-card" key={requirement._id}>
+                  <div className="student-dashboard-session-date">
+                    <BookOpen size={21} />
                   </div>
-
-                  <div className="student-dashboard-tutor-info">
-                    <h3>{tutor.name}</h3>
-                    <p className="student-dashboard-tutor-subject">
-                      {tutor.subject}
-                    </p>
-                    <p className="student-dashboard-tutor-qualification">
-                      {tutor.qualification}
-                    </p>
-
-                    <div className="student-dashboard-tutor-meta">
-                      <span>
-                        <Star size={14} fill="currentColor" />
-                        {tutor.rating}
-                      </span>
-
-                      <span>
-                        <MapPin size={14} />
-                        {tutor.mode}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="student-dashboard-tutor-price">
-                    <strong>{tutor.price}</strong>
-                    <span>/ hour</span>
+                  <div className="student-dashboard-session-info">
+                    <span className="student-dashboard-session-subject">
+                      {requirement.subjectId?.name || 'Learning request'}
+                    </span>
+                    <h3>{requirement.topicId?.name || requirement.customTopic}</h3>
+                    <p>Status: {requirement.status}</p>
+                    <small>
+                      {requirement.preferredTimeSlots?.[0]?.startAt
+                        ? new Date(requirement.preferredTimeSlots[0].startAt).toLocaleString('en-IN')
+                        : 'Session time not set'}
+                    </small>
                   </div>
                 </article>
               ))}
+              {!loading && requirements.length === 0 && (
+                <p>No learning requests yet. Create a request and available tutors can accept it.</p>
+              )}
             </div>
           </div>
 
@@ -267,7 +269,7 @@ function StudentDashboard() {
               </div>
 
               <Link
-                to="/student/bookings"
+                to="/student/appointments"
                 className="student-dashboard-view-all"
               >
                 View all <ArrowRight size={16} />
@@ -309,9 +311,43 @@ function StudentDashboard() {
                     </div>
 
                     <small>{session.time}</small>
+                    {session.sessionId && (
+                      <Suspense fallback={<p>Loading session actions...</p>}>
+                        <SessionLifecyclePanel
+                          appointment={{
+                            ...appointments.find(appointment => appointment._id === session.id),
+                            _id: session.id,
+                          }}
+                          role="student"
+                          onAppointmentChanged={update => updateLifecycle(session.id, update)}
+                        />
+                      </Suspense>
+                    )}
                   </div>
                 </article>
               ))}
+              {!loading && upcomingSessions.length === 0 && (
+                <p>No upcoming sessions yet.</p>
+              )}
+              {lifecycleAppointments.length > 0 && lifecycleAppointments.map(appointment => {
+                if (upcomingSessions.some(session => session.id === appointment._id)) return null;
+                return (
+                  <article className="student-dashboard-session-card" key={`lifecycle-${appointment._id}`}>
+                    <div className="student-dashboard-session-info">
+                      <span className="student-dashboard-session-subject">Session update</span>
+                      <h3>{appointment.requirementId?.customTopic || 'Tutoring session'}</h3>
+                      <p>Status: {appointment.status === 'SESSION_COMPLETED' ? 'Payment due' : appointment.status}</p>
+                      <Suspense fallback={<p>Loading session actions...</p>}>
+                        <SessionLifecyclePanel
+                          appointment={{ ...appointment, _id: appointment._id }}
+                          role="student"
+                          onAppointmentChanged={update => updateLifecycle(appointment._id, update)}
+                        />
+                      </Suspense>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
 
             <div className="student-dashboard-learning-note">
@@ -326,11 +362,6 @@ function StudentDashboard() {
           </div>
         </section>
 
-        <p className="student-dashboard-demo-note">
-          <span>Demo preview:</span> The dashboard currently displays sample
-          tutors, session details, and statistics. Real information will be
-          loaded after backend API integration.
-        </p>
       </div>
     </StudentLayout>
   );

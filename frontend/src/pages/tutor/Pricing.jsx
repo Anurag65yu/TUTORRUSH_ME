@@ -1,382 +1,346 @@
-import { useState } from 'react';
-import {
-  IndianRupee,
-  Video,
-  MapPin,
-  Clock,
-  Save,
-  CheckCircle,
-  Info
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckCircle, IndianRupee, Save, Wallet } from 'lucide-react';
 import TutorLayout from '../../layouts/TutorLayout.jsx';
+import { api, errorMessage } from '../../services/api.js';
+import '../../styles/earnings.css';
 
 function Pricing() {
-  const [pricing, setPricing] = useState({
-    online: '400',
-    offline: '500',
-    easy: '300',
-    medium: '400',
-    hard: '600',
-    groupDiscount: '10'
-  });
-
+  const [hourlyRate, setHourlyRate] = useState('');
+  const [profileExists, setProfileExists] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [earnings, setEarnings] = useState(null);
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [payoutMethod, setPayoutMethod] = useState('UPI');
+  const [beneficiaryName, setBeneficiaryName] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [ifsc, setIfsc] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [requestingWithdrawal, setRequestingWithdrawal] = useState(false);
 
-  const updatePrice = (field, value) => {
-    setPricing((current) => ({
-      ...current,
-      [field]: value
-    }));
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get('/tutors/profile'),
+      api.get('/tutors/earnings', { params: { limit: 100 } }),
+    ])
+      .then(([{ data }, earningsResponse]) => {
+        if (!active) return;
+        const profile = data.profile;
+        setProfileExists(Boolean(profile));
+        setHourlyRate(profile?.pricing?.hourlyRatePaise
+          ? String(profile.pricing.hourlyRatePaise / 100)
+          : '');
+        setEarnings(earningsResponse.data);
+      })
+      .catch((requestError) => {
+        if (active) setError(errorMessage(requestError, 'Unable to load your pricing.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
-    setNotice('');
-  };
-
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-
-    const numericFields = Object.values(pricing).map(Number);
-
-    if (
-      numericFields.some(
-        (value) => !Number.isFinite(value) || value < 0
-      )
-    ) {
-      setNotice('Please enter valid non-negative amounts.');
+    const amount = Number(hourlyRate);
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+      setError('Enter a whole-number hourly rate greater than zero.');
       return;
     }
-
-    if (
-      numericFields.some(
-        (value) => !Number.isInteger(value)
-      )
-    ) {
-      setNotice('Please enter whole numbers for all prices.');
-      return;
+    setSaving(true);
+    setError('');
+    try {
+      await api.put('/tutors/profile', {
+        pricing: { hourlyRatePaise: amount * 100, currency: 'INR' },
+      });
+      setNotice('Your hourly rate has been saved.');
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to save your hourly rate.'));
+    } finally {
+      setSaving(false);
     }
-
-    if (Number(pricing.online) === 0 || Number(pricing.offline) === 0) {
-      setNotice('Online and offline rates must be greater than zero.');
-      return;
-    }
-
-    if (Number(pricing.groupDiscount) > 100) {
-      setNotice('Group discount cannot exceed 100%.');
-      return;
-    }
-
-    setNotice(
-      'Your pricing has been saved in this demo. Backend integration is still required.'
-    );
   };
 
-  const formatPrice = (value) =>
-    `₹${Number(value || 0).toLocaleString('en-IN')}`;
+  const handleWithdrawal = async event => {
+    event.preventDefault();
+    const amount = Number(withdrawAmount);
+    const amountPaise = Math.round(amount * 100);
+    if (
+      !Number.isFinite(amount) ||
+      !Number.isSafeInteger(amountPaise) ||
+      amountPaise < 1 ||
+      Math.abs(amount * 100 - amountPaise) > 1e-7
+    ) {
+      setError('Enter a valid withdrawal amount with up to two decimal places.');
+      return;
+    }
+
+    setRequestingWithdrawal(true);
+    setError('');
+    setNotice('');
+    try {
+      const payoutDetails = payoutMethod === 'UPI'
+        ? { beneficiaryName, upiId }
+        : { beneficiaryName, accountNumber, ifsc, bankName };
+      await api.post('/tutors/withdrawals', {
+        amountPaise,
+        payoutMethod,
+        payoutDetails,
+      });
+      const { data } = await api.get('/tutors/earnings', {
+        params: { limit: 100 },
+      });
+      setEarnings(data);
+      setWithdrawAmount('');
+      setUpiId('');
+      setAccountNumber('');
+      setIfsc('');
+      setBankName('');
+      setNotice('Withdrawal request sent to the admin for review.');
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to request a withdrawal.'));
+    } finally {
+      setRequestingWithdrawal(false);
+    }
+  };
+
+  const formatMoney = amountPaise =>
+    `₹${(amountPaise / 100).toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
 
   return (
     <TutorLayout>
       <div className="pricing-page">
         <div className="pricing-header">
-          <span className="pricing-eyebrow">
-            <IndianRupee size={17} />
-            EARNINGS SETTINGS
-          </span>
-
+          <span className="pricing-eyebrow"><IndianRupee size={17} /> EARNINGS SETTINGS</span>
           <h1>My Pricing</h1>
-
-          <p>
-            Set your teaching rates based on the learning mode and
-            topic difficulty.
-          </p>
+          <p>Set the hourly rate students will see for your tutoring sessions.</p>
         </div>
 
-        {notice && (
-          <div className="pricing-notice">
-            <CheckCircle size={19} />
-            <span>{notice}</span>
+        {loading && <div role="status">Loading your pricing...</div>}
+        {error && <div className="pricing-notice" role="alert">{error}</div>}
+        {notice && <div className="pricing-notice" role="status"><CheckCircle size={19} />{notice}</div>}
 
-            <button
-              type="button"
-              onClick={() => setNotice('')}
-              aria-label="Dismiss notification"
-            >
-              ×
-            </button>
-          </div>
+        {!loading && !profileExists ? (
+          <section className="pricing-info">
+            <p>Complete your tutor profile before setting a rate.</p>
+            <Link to="/tutor/profile" className="btn btn-primary">Complete tutor profile</Link>
+          </section>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <section className="pricing-section">
+              <div className="pricing-section-heading">
+                <div>
+                  <h2>Standard hourly rate</h2>
+                  <p>This rate is stored in INR and used to calculate appointment prices.</p>
+                </div>
+              </div>
+              <div className="pricing-mode-card">
+                <label htmlFor="hourly-rate">Price per hour (₹)</label>
+                <div className="pricing-input-wrapper">
+                  <IndianRupee size={18} />
+                  <input
+                    id="hourly-rate"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={hourlyRate}
+                    onChange={(event) => setHourlyRate(event.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="pricing-preview">
+              <div>
+                <span className="pricing-preview-label">YOUR STANDARD RATE</span>
+                <h2>₹{Number(hourlyRate || 0).toLocaleString('en-IN')}</h2>
+                <p>per hour</p>
+              </div>
+            </section>
+
+            <div className="pricing-footer">
+              <p>The saved rate is used for all teaching modes on your profile.</p>
+              <button type="submit" className="btn btn-primary pricing-save-btn" disabled={saving}>
+                <Save size={18} />
+                {saving ? 'Saving...' : 'Save Pricing'}
+              </button>
+            </div>
+          </form>
         )}
-
-        <div className="pricing-info">
-          <Info size={21} />
-
-          <p>
-            <strong>Pricing tip:</strong> Keep your rates competitive
-            and make sure they reflect your expertise, preparation
-            time, and the complexity of each topic.
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <section className="pricing-section">
+        {profileExists && (
+          <section className="tutor-earnings">
             <div className="pricing-section-heading">
               <div>
-                <h2>Teaching Mode Rates</h2>
-                <p>Set your standard price per hour.</p>
-              </div>
-            </div>
-
-            <div className="pricing-mode-grid">
-              <div className="pricing-mode-card">
-                <div className="pricing-mode-title">
-                  <div className="pricing-mode-icon pricing-online-icon">
-                    <Video size={23} />
-                  </div>
-
-                  <div>
-                    <h3>Online Classes</h3>
-                    <p>Live virtual sessions</p>
-                  </div>
-                </div>
-
-                <label htmlFor="online-rate">
-                  Price per hour (₹)
-                </label>
-
-                <div className="pricing-input-wrapper">
-                  <IndianRupee size={18} />
-
-                  <input
-                    id="online-rate"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={pricing.online}
-                    onChange={(event) =>
-                      updatePrice('online', event.target.value)
-                    }
-                    required
-                  />
-                </div>
-
-                <span className="pricing-example">
-                  Example: {formatPrice(pricing.online)} / hour
-                </span>
-              </div>
-
-              <div className="pricing-mode-card">
-                <div className="pricing-mode-title">
-                  <div className="pricing-mode-icon pricing-offline-icon">
-                    <MapPin size={23} />
-                  </div>
-
-                  <div>
-                    <h3>Offline Classes</h3>
-                    <p>In-person teaching sessions</p>
-                  </div>
-                </div>
-
-                <label htmlFor="offline-rate">
-                  Price per hour (₹)
-                </label>
-
-                <div className="pricing-input-wrapper">
-                  <IndianRupee size={18} />
-
-                  <input
-                    id="offline-rate"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={pricing.offline}
-                    onChange={(event) =>
-                      updatePrice('offline', event.target.value)
-                    }
-                    required
-                  />
-                </div>
-
-                <span className="pricing-example">
-                  Example: {formatPrice(pricing.offline)} / hour
-                </span>
-              </div>
-            </div>
-          </section>
-
-          <section className="pricing-section">
-            <div className="pricing-section-heading">
-              <div>
-                <h2>Topic Difficulty Rates</h2>
+                <h2><Wallet size={20} /> Earnings & withdrawals</h2>
                 <p>
-                  Set a base hourly rate for each difficulty level.
+                  Successful Razorpay and simulated demo payments are shown.
+                  Simulated payments are for testing only and are excluded from
+                  the real-money withdrawal balance. Transfers are reviewed and
+                  paid manually by an administrator.
                 </p>
               </div>
             </div>
-
-            <div className="pricing-difficulty-list">
-              <div className="pricing-difficulty-row">
-                <div className="pricing-difficulty-info">
-                  <span className="pricing-difficulty-dot easy-dot" />
-                  <div>
-                    <h3>Easy</h3>
-                    <p>Basic concepts and introductory topics</p>
-                  </div>
+            {!earnings ? (
+              <p role="status">Loading earnings...</p>
+            ) : (
+              <>
+                <div className="tutor-earnings-summary">
+                  <div><span>Real earnings</span><strong>{formatMoney(earnings.totals.grossEarnedPaise)}</strong></div>
+                  <div><span>Simulated (testing)</span><strong>{formatMoney(earnings.totals.simulatedEarnedPaise)}</strong></div>
+                  <div><span>Combined total</span><strong>{formatMoney(earnings.totals.totalEarnedPaise)}</strong></div>
+                  <div><span>Withdrawn</span><strong>{formatMoney(earnings.totals.paidWithdrawalsPaise)}</strong></div>
+                  <div><span>Pending requests</span><strong>{formatMoney(earnings.totals.reservedWithdrawalsPaise)}</strong></div>
+                  <div><span>Available (real only)</span><strong>{formatMoney(earnings.totals.availablePaise)}</strong></div>
                 </div>
 
-                <div className="pricing-small-input">
-                  <span>₹</span>
-
+                <form className="tutor-withdrawal-form" onSubmit={handleWithdrawal}>
+                  <h3>Request a withdrawal</h3>
+                  <label htmlFor="withdraw-amount">Amount (₹)</label>
                   <input
-                    aria-label="Easy topic hourly rate"
+                    id="withdraw-amount"
                     type="number"
-                    min="0"
-                    step="1"
-                    value={pricing.easy}
-                    onChange={(event) =>
-                      updatePrice('easy', event.target.value)
-                    }
+                    min="0.01"
+                    max={(earnings.totals.availablePaise / 100).toFixed(2)}
+                    step="0.01"
+                    value={withdrawAmount}
+                    onChange={event => setWithdrawAmount(event.target.value)}
                     required
                   />
-
-                  <span>/ hour</span>
-                </div>
-              </div>
-
-              <div className="pricing-difficulty-row">
-                <div className="pricing-difficulty-info">
-                  <span className="pricing-difficulty-dot medium-dot" />
-                  <div>
-                    <h3>Medium</h3>
-                    <p>Intermediate concepts and practice problems</p>
-                  </div>
-                </div>
-
-                <div className="pricing-small-input">
-                  <span>₹</span>
-
+                  <label htmlFor="payout-method">Payment method</label>
+                  <select
+                    id="payout-method"
+                    value={payoutMethod}
+                    onChange={event => setPayoutMethod(event.target.value)}
+                  >
+                    <option value="UPI">UPI</option>
+                    <option value="BANK">Bank account</option>
+                  </select>
+                  <label htmlFor="beneficiary-name">Beneficiary name</label>
                   <input
-                    aria-label="Medium topic hourly rate"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={pricing.medium}
-                    onChange={(event) =>
-                      updatePrice('medium', event.target.value)
-                    }
+                    id="beneficiary-name"
+                    value={beneficiaryName}
+                    onChange={event => setBeneficiaryName(event.target.value)}
+                    maxLength={120}
+                    autoComplete="name"
                     required
                   />
+                  {payoutMethod === 'UPI' ? (
+                    <>
+                      <label htmlFor="upi-id">UPI ID</label>
+                      <input
+                        id="upi-id"
+                        value={upiId}
+                        onChange={event => setUpiId(event.target.value)}
+                        placeholder="name@bank"
+                        maxLength={201}
+                        autoComplete="off"
+                        required
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <label htmlFor="bank-name">Bank name (optional)</label>
+                      <input
+                        id="bank-name"
+                        value={bankName}
+                        onChange={event => setBankName(event.target.value)}
+                        maxLength={120}
+                        autoComplete="off"
+                      />
+                      <label htmlFor="account-number">Account number</label>
+                      <input
+                        id="account-number"
+                        inputMode="numeric"
+                        value={accountNumber}
+                        onChange={event => setAccountNumber(event.target.value)}
+                        maxLength={34}
+                        autoComplete="off"
+                        required
+                      />
+                      <label htmlFor="ifsc">IFSC code</label>
+                      <input
+                        id="ifsc"
+                        value={ifsc}
+                        onChange={event => setIfsc(event.target.value.toUpperCase())}
+                        minLength={11}
+                        maxLength={11}
+                        autoComplete="off"
+                        required
+                      />
+                    </>
+                  )}
+                  <p>
+                    Payout details are encrypted and visible only to authorized
+                    administrators for processing this request. A request reserves
+                    the amount until it is paid or rejected.
+                  </p>
+                  <button
+                    className="btn btn-primary"
+                    type="submit"
+                    disabled={requestingWithdrawal || earnings.totals.availablePaise < 1}
+                  >
+                    {requestingWithdrawal ? 'Sending request...' : 'Request withdrawal'}
+                  </button>
+                </form>
 
-                  <span>/ hour</span>
+                <div className="tutor-earnings-history">
+                  <h3>Payment transactions</h3>
+                  {earnings.transactions.length ? (
+                    <div className="tutor-earnings-table-wrap">
+                      <table>
+                        <thead><tr><th>Date</th><th>Transaction</th><th>Appointment</th><th>Amount</th></tr></thead>
+                        <tbody>{earnings.transactions.map(transaction => (
+                          <tr key={transaction.id}>
+                            <td>{new Date(transaction.paidAt).toLocaleString('en-IN')}</td>
+                            <td>{transaction.provider === 'DEMO'
+                              ? 'Simulated demo payment'
+                              : transaction.providerPaymentId || 'Razorpay payment'}</td>
+                            <td>{String(transaction.appointmentId).slice(-8).toUpperCase()}</td>
+                            <td>{formatMoney(transaction.amountPaise)}</td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                  ) : <p>No successful payment transactions yet.</p>}
+
+                  <h3>Withdrawal requests</h3>
+                  {earnings.withdrawals.length ? (
+                    <div className="tutor-earnings-table-wrap">
+                      <table>
+                        <thead><tr><th>Date</th><th>Destination</th><th>Amount</th><th>Status</th><th>Admin note / transfer reference</th></tr></thead>
+                        <tbody>{earnings.withdrawals.map(withdrawal => (
+                          <tr key={withdrawal.id}>
+                            <td>{new Date(withdrawal.createdAt).toLocaleString('en-IN')}</td>
+                            <td>{withdrawal.payoutMethod} · {withdrawal.destinationLabel}</td>
+                            <td>{formatMoney(withdrawal.amountPaise)}</td>
+                            <td>{withdrawal.status}</td>
+                            <td>
+                              {[withdrawal.adminNote, withdrawal.payoutReference
+                                ? `Transfer: ${withdrawal.payoutReference}`
+                                : '']
+                                .filter(Boolean)
+                                .join(' · ') || '—'}
+                            </td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                  ) : <p>No withdrawal requests yet.</p>}
                 </div>
-              </div>
-
-              <div className="pricing-difficulty-row">
-                <div className="pricing-difficulty-info">
-                  <span className="pricing-difficulty-dot hard-dot" />
-                  <div>
-                    <h3>Hard</h3>
-                    <p>Advanced concepts and complex problem-solving</p>
-                  </div>
-                </div>
-
-                <div className="pricing-small-input">
-                  <span>₹</span>
-
-                  <input
-                    aria-label="Hard topic hourly rate"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={pricing.hard}
-                    onChange={(event) =>
-                      updatePrice('hard', event.target.value)
-                    }
-                    required
-                  />
-
-                  <span>/ hour</span>
-                </div>
-              </div>
-            </div>
+              </>
+            )}
           </section>
-
-          <section className="pricing-section">
-            <div className="pricing-section-heading">
-              <div>
-                <h2>Additional Settings</h2>
-                <p>Configure an optional group learning discount.</p>
-              </div>
-            </div>
-
-            <div className="pricing-discount-setting">
-              <div className="pricing-discount-icon">
-                <Clock size={22} />
-              </div>
-
-              <div className="pricing-discount-description">
-                <h3>Group Session Discount</h3>
-                <p>
-                  Optional discount percentage for group sessions.
-                  Actual group booking support must be implemented
-                  separately.
-                </p>
-              </div>
-
-              <div className="pricing-discount-input">
-                <input
-                  aria-label="Group session discount percentage"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={pricing.groupDiscount}
-                  onChange={(event) =>
-                    updatePrice('groupDiscount', event.target.value)
-                  }
-                  required
-                />
-
-                <span>%</span>
-              </div>
-            </div>
-          </section>
-
-          <section className="pricing-preview">
-            <div>
-              <span className="pricing-preview-label">
-                YOUR STANDARD ONLINE RATE
-              </span>
-
-              <h2>{formatPrice(pricing.online)}</h2>
-
-              <p>per hour</p>
-            </div>
-
-            <div className="pricing-preview-divider" />
-
-            <div>
-              <span className="pricing-preview-label">
-                YOUR STANDARD OFFLINE RATE
-              </span>
-
-              <h2>{formatPrice(pricing.offline)}</h2>
-
-              <p>per hour</p>
-            </div>
-          </section>
-
-          <div className="pricing-footer">
-            <p>
-              These rates are demo settings and are not yet visible
-              to students through a connected backend.
-            </p>
-
-            <button
-              type="submit"
-              className="btn btn-primary pricing-save-btn"
-            >
-              <Save size={18} />
-              Save Pricing
-            </button>
-          </div>
-        </form>
+        )}
       </div>
     </TutorLayout>
   );

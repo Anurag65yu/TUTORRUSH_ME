@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   UserRound,
   Mail,
@@ -10,11 +11,14 @@ import {
   RotateCcw,
   CheckCircle,
   Camera,
+  Pencil,
 } from 'lucide-react';
 
 import StudentLayout from '../../layouts/StudentLayout.jsx';
+import DeleteAccountButton from '../../components/DeleteAccountButton.jsx';
+import ChangePasswordForm from '../../components/ChangePasswordForm.jsx';
 import AuthContext from '../../context/AuthContext.jsx';
-import { api, errorMessage } from '../../services/api.js';
+import { api, clearSession, errorMessage } from '../../services/api.js';
 
 const initialProfile = {
   fullName: '',
@@ -29,11 +33,13 @@ const initialProfile = {
 
 function StudentProfile() {
   const auth = useContext(AuthContext);
+  const navigate = useNavigate();
   const [profile, setProfile] = useState(initialProfile);
   const [savedProfile, setSavedProfile] = useState(initialProfile);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -55,6 +61,7 @@ function StudentProfile() {
         if (active) {
           setProfile(nextProfile);
           setSavedProfile(nextProfile);
+          setIsEditing(!data.profile);
         }
       } catch (requestError) {
         if (active) setError(errorMessage(requestError, 'Unable to load your profile.'));
@@ -106,6 +113,7 @@ function StudentProfile() {
       setSavedProfile(nextProfile);
       auth.setUser(account.user);
       setSaved(true);
+      setIsEditing(false);
     } catch (requestError) {
       setError(errorMessage(requestError, 'Unable to save your profile.'));
     } finally {
@@ -117,6 +125,13 @@ function StudentProfile() {
     setProfile(savedProfile);
     setSaved(false);
     setError('');
+    setIsEditing(false);
+  };
+
+  const handleAccountDeleted = () => {
+    clearSession();
+    auth.setUser(null);
+    navigate('/login', { replace: true });
   };
 
   const initials = profile.fullName.trim()
@@ -214,6 +229,7 @@ function StudentProfile() {
             {error && <div className="auth-error" role="alert">{error}</div>}
 
             <form onSubmit={handleSubmit} aria-busy={loading}>
+              <fieldset className="profile-fields" disabled={!isEditing || loading || saving}>
               <div className="student-profile-form-grid">
                 <div className="form-group">
                   <label htmlFor="fullName">Full Name</label>
@@ -333,32 +349,54 @@ function StudentProfile() {
                   <small>{profile.bio.length}/500 characters</small>
                 </div>
               </div>
+              </fieldset>
 
               <div className="student-profile-form-actions">
-                <button
-                  type="button"
-                  className="student-profile-reset-button"
-                  onClick={handleReset}
-                  disabled={loading || saving}
-                >
-                  <RotateCcw size={17} />
-                  Reset
-                </button>
-
-                <button
-                  type="submit"
-                  className="student-profile-save-button"
-                  disabled={loading || saving}
-                >
-                  <Save size={17} />
-                  {saving ? 'Saving…' : 'Save Changes'}
-                </button>
+                {isEditing ? (
+                  <>
+                    <button
+                      type="button"
+                      className="student-profile-reset-button"
+                      onClick={handleReset}
+                      disabled={loading || saving}
+                    >
+                      <RotateCcw size={17} />
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="student-profile-save-button"
+                      disabled={loading || saving}
+                    >
+                      <Save size={17} />
+                      {saving ? 'Saving…' : 'Save Changes'}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="student-profile-save-button"
+                    onClick={() => setIsEditing(true)}
+                    disabled={loading}
+                  >
+                    <Pencil size={17} />
+                    Edit Profile
+                  </button>
+                )}
               </div>
             </form>
+            <div className="profile-danger-zone">
+              <div>
+                <h3>Delete account</h3>
+                <p>Profile and login details will be removed after password confirmation.</p>
+              </div>
+              <DeleteAccountButton onDeleted={handleAccountDeleted} />
+            </div>
+            <ChangePasswordForm />
           </section>
         </div>
 
-        <p className="student-profile-demo-note">
+        <p className="student-profile-note">
           Your account details and learning preferences are saved securely to TutorRush.
         </p>
       </div>

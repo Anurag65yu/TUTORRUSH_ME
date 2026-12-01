@@ -1,0 +1,309 @@
+.tutor-earnings {
+  margin-top: 24px;
+  padding: 24px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.tutor-earnings .pricing-section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tutor-earnings-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.tutor-earnings-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.tutor-earnings-summary span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.tutor-earnings-summary strong {
+  color: var(--secondary);
+  font-size: 1.15rem;
+}
+
+.tutor-withdrawal-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  max-width: 720px;
+  margin-bottom: 28px;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.tutor-withdrawal-form h3,
+.tutor-withdrawal-form p,
+.tutor-withdrawal-form button {
+  grid-column: 1 / -1;
+}
+
+.tutor-withdrawal-form h3,
+.tutor-earnings-history h3 {
+  margin: 0 0 4px;
+  color: var(--secondary);
+  font-size: 1rem;
+}
+
+.tutor-withdrawal-form label {
+  align-self: end;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.tutor-withdrawal-form input,
+.tutor-withdrawal-form select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.tutor-withdrawal-form p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+.tutor-withdrawal-form button {
+  justify-self: start;
+}
+
+.tutor-earnings-history {
+  display: grid;
+  gap: 12px;
+}
+
+.tutor-earnings-history h3:not(:first-child) {
+  margin-top: 20px;
+}
+
+.tutor-earnings-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.tutor-earnings-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.8rem;
+}
+
+.tutor-earnings-table-wrap th,
+.tutor-earnings-table-wrap td {
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.tutor-earnings-table-wrap th {
+  color: var(--secondary);
+  background: #f8fafc;
+}
+
+.tutor-earnings-table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.payout-admin-page {
+  display: grid;
+  gap: 20px;
+}
+
+.payout-admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.payout-admin-filters button {
+  padding: 9px 13px;
+  color: var(--secondary);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.payout-admin-filters button.active {
+  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.payout-admin-list {
+  display: grid;
+  gap: 16px;
+}
+
+.payout-admin-card {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.payout-admin-card > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.payout-admin-card header h2 {
+  margin: 0 0 6px;
+  color: var(--secondary);
+  font-size: 1.05rem;
+}
+
+.payout-admin-card header p,
+.payout-admin-details p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 5px 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.payout-admin-details {
+  display: grid;
+  gap: 3px;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: 9px;
+}
+
+.payout-admin-details strong {
+  color: var(--secondary);
+}
+
+.payout-status {
+  align-self: flex-start;
+  padding: 6px 9px;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.payout-status-paid,
+.payout-status-approved {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.payout-status-rejected {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.payout-admin-actions {
+  display: grid;
+  gap: 9px;
+  max-width: 620px;
+  margin-top: 16px;
+}
+
+.payout-admin-actions label {
+  color: var(--secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.payout-admin-actions input,
+.payout-admin-actions textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.payout-admin-actions textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+
+.payout-admin-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 4px;
+}
+
+.payout-admin-buttons button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.payout-admin-note {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.payout-admin-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .tutor-earnings-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .tutor-earnings,
+  .payout-admin-card {
+    padding: 15px;
+  }
+
+  .tutor-withdrawal-form {
+    grid-template-columns: 1fr;
+    padding: 15px;
+  }
+
+  .tutor-withdrawal-form h3,
+  .tutor-withdrawal-form p,
+  .tutor-withdrawal-form button {
+    grid-column: auto;
+  }
+
+  .tutor-earnings-summary strong {
+    font-size: 1rem;
+  }
+}
