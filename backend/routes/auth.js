@@ -21,12 +21,36 @@ import Session from "../models/Session.js";
 import Student from "../models/Student.js";
 import Tutor from "../models/Tutor.js";
 import User from "../models/User.js";
-import { getPrivateDocumentsBucket } from "../utils/supabaseStorage.js";
-import { randomBytes } from "node:crypto";
+import { getPrivateDocumentsBucket, getProfileAvatarBucket } from "../utils/supabaseStorage.js";
+import multer from "multer";
+import { randomBytes, randomUUID } from "node:crypto";
 
 const router = express.Router();
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const avatarTypes = new Map([["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"]]);
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  fileFilter(req, file, callback) {
+    if (!avatarTypes.has(file.mimetype)) return callback(new HttpError(400, "Choose a JPG, PNG, or WebP profile photo."));
+    callback(null, true);
+  },
+});
+function receiveAvatar(req, res, next) {
+  avatarUpload.single("avatar")(req, res, error => {
+    if (!error) return next();
+    if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
+      return next(new HttpError(413, "Profile photos must be 2 MB or smaller."));
+    }
+    return next(error);
+  });
+}
+function validAvatarSignature(file) {
+  if (file.mimetype === "image/png") return file.buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (file.mimetype === "image/jpeg") return file.buffer.length >= 3 && file.buffer[0] === 0xff && file.buffer[1] === 0xd8 && file.buffer[2] === 0xff;
+  return file.buffer.length >= 12 && file.buffer.subarray(0, 4).toString("ascii") === "RIFF" && file.buffer.subarray(8, 12).toString("ascii") === "WEBP";
+}
 
 function validatePassword(password) {
   if (
@@ -187,6 +211,7 @@ router.post("/google", async (req, res) => {
         name: google.name || google.email.split("@")[0],
         email: google.email,
         googleSub: google.sub,
+        googlePicture: google.picture || undefined,
         role,
         roles: [role],
         emailVerified: true,
@@ -198,12 +223,64 @@ router.post("/google", async (req, res) => {
     throw new HttpError(403, "This account cannot access the service.");
   }
 
+  if (google.picture && !user.avatarUrl) user.googlePicture = google.picture;
   user.lastLoginAt = new Date();
   await user.save();
   res.json({
     user: publicUser(user),
     ...await createSession(user, req.get("user-agent")),
   });
+});
+
+router.post("/avatar", requireAuth, receiveAvatar, async (req, res) => {
+  if (!req.file) throw new HttpError(400, "Choose a profile photo to upload.");
+  if (!validAvatarSignature(req.file)) throw new HttpError(400, "The selected file does not match its image type.");
+  const user = await User.findById(req.user.id).select("+avatarStoragePath");
+  if (!user) throw new HttpError(401, "Your account could not be verified.");
+  const { client, bucketName } = await getProfileAvatarBucket();
+  const previousPath = user.avatarStoragePath;
+  const storagePath = `${user._id}/${randomUUID()}.${avatarTypes.get(req.file.mimetype)}`;
+  const { error: uploadError } = await client.storage.from(bucketName).upload(storagePath, req.file.buffer, {
+    contentType: req.file.mimetype,
+    cacheControl: "3600",
+    upsert: false,
+  });
+  if (uploadError) {
+    console.error("Profile photo upload failed.");
+    throw new HttpError(502, "Unable to save your profile photo. Please try again.");
+  }
+  user.avatarStoragePath = storagePath;
+  user.avatarUrl = client.storage.from(bucketName).getPublicUrl(storagePath).data.publicUrl;
+  try {
+    await user.save();
+  } catch (error) {
+    await client.storage.from(bucketName).remove([storagePath]);
+    throw error;
+  }
+  if (previousPath) {
+    const { error } = await client.storage.from(bucketName).remove([previousPath]);
+    if (error) console.error("Unable to remove replaced profile photo.");
+  }
+  res.status(201).json({ user: publicUser(user) });
+});
+
+router.delete("/avatar", requireAuth, async (req, res) => {
+  const user = await User.findById(req.user.id).select("+avatarStoragePath");
+  if (!user) throw new HttpError(401, "Your account could not be verified.");
+  const previousPath = user.avatarStoragePath;
+  user.avatarStoragePath = undefined;
+  user.avatarUrl = undefined;
+  await user.save();
+  if (previousPath) {
+    try {
+      const { client, bucketName } = await getProfileAvatarBucket();
+      const { error } = await client.storage.from(bucketName).remove([previousPath]);
+      if (error) console.error("Unable to remove profile photo from storage.");
+    } catch {
+      console.error("Unable to remove profile photo from storage.");
+    }
+  }
+  res.json({ user: publicUser(user) });
 });
 
 router.post("/refresh", async (req, res) => {
@@ -377,7 +454,7 @@ router.delete("/account", requireAuth, async (req, res) => {
   }
 
   const user = await User.findById(req.user.id)
-    .select("+passwordHash +googleSub");
+    .select("+passwordHash +googleSub +avatarStoragePath");
   if (!user) {
     throw new HttpError(401, "Your account could not be verified.");
   }
@@ -448,6 +525,7 @@ router.delete("/account", requireAuth, async (req, res) => {
     );
   }
 
+  const avatarPath = user.avatarStoragePath;
   const documentPaths = (tutor?.qualifications || [])
     .map(qualification => qualification.documentReference)
     .filter(Boolean);
@@ -648,6 +726,9 @@ router.delete("/account", requireAuth, async (req, res) => {
             passwordResetTokenHash: "",
             passwordResetExpiresAt: "",
             googleSub: "",
+            avatarUrl: "",
+            googlePicture: "",
+            avatarStoragePath: "",
           },
         },
         { session }
@@ -678,6 +759,15 @@ router.delete("/account", requireAuth, async (req, res) => {
     }
   }
 
+  if (avatarPath) {
+    try {
+      const { client, bucketName } = await getProfileAvatarBucket();
+      const { error } = await client.storage.from(bucketName).remove([avatarPath]);
+      if (error) console.error("Unable to remove profile photo after account deletion.");
+    } catch {
+      console.error("Unable to remove profile photo after account deletion.");
+    }
+  }
   res.json({
     message: "Your account was deleted. Required transaction history was retained with personal details removed.",
   });
