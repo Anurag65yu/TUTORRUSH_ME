@@ -204,10 +204,9 @@ const tutorSchema = new mongoose.Schema(
     pricing: {
       hourlyRatePaise: {
         type: Number,
-        required: true,
         min: 1,
         validate: {
-          validator: Number.isSafeInteger,
+          validator: value => value === undefined || Number.isSafeInteger(value),
           message: "Hourly rate must be a safe integer in paise.",
         },
       },
