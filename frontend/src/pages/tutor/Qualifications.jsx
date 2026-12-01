@@ -23,7 +23,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
   const [subjectTopics, setSubjectTopics] = useState({});
   const [applicationStatus, setApplicationStatus] = useState('DRAFT');
   const [interview, setInterview] = useState(null);
-  const [form, setForm] = useState({ title: '', institution: '', year: '' });
+  const [form, setForm] = useState({ title: '', institution: '', year: '', subject: '' });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingQualificationId, setUploadingQualificationId] = useState('');
@@ -103,19 +103,21 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
     if (
       !form.title.trim() ||
       !form.institution.trim() ||
+      !form.subject.trim() ||
       !Number.isInteger(passingYear) ||
       passingYear < 1950 ||
       passingYear > new Date().getFullYear()
     ) {
-      setError('Enter the qualification, institution or board, and a valid passing year.');
+      setError('Enter the qualification, institution or board, subject, and a valid passing year.');
       return;
     }
     if (await addQualification({
       title: form.title.trim(),
       institution: form.institution.trim(),
-      ...(form.year ? { year: Number(form.year) } : {}),
+      year: Number(form.year),
+      subject: form.subject.trim(),
     })) {
-      setForm({ title: '', institution: '', year: '' });
+      setForm({ title: '', institution: '', year: '', subject: selectedSubjects[0]?.name || '' });
     }
   };
 
