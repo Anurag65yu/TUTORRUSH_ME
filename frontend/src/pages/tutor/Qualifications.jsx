@@ -355,9 +355,16 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
         )}
         {!loading && (
           <>
-            <section className="qualification-application-status status-draft" aria-live="polite">
-              <strong>Application checklist</strong>
-              <span>Complete your teaching subjects, add at least one subject-related qualification with its document, and upload one government-issued ID. You must complete both document types before submitting.</span>
+            <section className={`qualification-application-status status-${applicationStatus.toLowerCase()}`} aria-live="polite">
+              <strong>{applicationStatus === 'DRAFT' ? 'Application checklist' : `Application status: ${applicationStatus.replaceAll('_', ' ')}`}</strong>
+              {applicationStatus === 'DRAFT' && <span>Complete your teaching subjects, add at least one subject-related qualification with its document, and upload one government-issued ID. You must complete both document types before submitting.</span>}
+              {applicationStatus === 'SUBMITTED' && <span>Your application is with the TutorRush team. Your teaching subjects and documents are locked while it is under review.</span>}
+              {applicationStatus === 'INTERVIEW_SCHEDULED' && interview?.scheduledAt && (
+                <span>Online interview: {new Date(interview.scheduledAt).toLocaleString()} · <a href={interview.meetingUrl} target="_blank" rel="noreferrer">Join interview</a></span>
+              )}
+              {applicationStatus === 'INTERVIEW_COMPLETED' && <span>Your interview is complete. The team will send you a final application decision.</span>}
+              {applicationStatus === 'APPROVED' && <span>Your tutor application is approved and your tutor profile is active.</span>}
+              {applicationStatus === 'REJECTED' && <span>This application received a final rejection and cannot be resubmitted.</span>}
             </section>
 
             <section className="qualification-form-card qualification-step-card">
@@ -428,7 +435,6 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                       onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
                       placeholder="e.g. B.Sc. Mathematics"
                       maxLength={200}
-                      required
                       disabled={!detailsReady || applicationLocked}
                     />
                   </div>
@@ -440,7 +446,6 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                       onChange={(event) => setForm((current) => ({ ...current, institution: event.target.value }))}
                       placeholder="College, university, or board"
                       maxLength={200}
-                      required
                       disabled={!detailsReady || applicationLocked}
                     />
                   </div>
@@ -454,7 +459,6 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                       value={form.year}
                       onChange={(event) => setForm((current) => ({ ...current, year: event.target.value }))}
                       placeholder="e.g. 2024"
-                      required
                       disabled={!detailsReady || applicationLocked}
                     />
                   </div>
@@ -464,7 +468,6 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                       id="qualification-subject"
                       value={form.subject}
                       onChange={(event) => setForm((current) => ({ ...current, subject: event.target.value }))}
-                      required
                       disabled={!detailsReady || applicationLocked || !selectedSubjects.length}
                     >
                       <option value="">Choose a selected teaching subject</option>
@@ -524,7 +527,6 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                             value={selectedSubjects.some((subject) => subject.name === item.subject) ? item.subject : ''}
                             onChange={(event) => handleQualificationSubjectChange(item._id, event.target.value)}
                             disabled={!detailsReady || applicationLocked || saving || !selectedSubjects.length}
-                            required
                           >
                             <option value="">Choose subject</option>
                             {selectedSubjects.map((subject) => (
