@@ -1,5 +1,5 @@
 
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UserRound,
@@ -31,6 +31,19 @@ const initialProfile = {
 function TutorProfileForm({ applicationMode = false }) {
   const auth = useContext(AuthContext);
   const navigate = useNavigate();
+  const registerApplicationSubmit = useCallback(
+    (handler) => setApplicationSubmitHandler(() => handler),
+    []
+  );
+  const handleFinalApplicationSubmit = async () => {
+    if (!applicationSubmitHandler) return;
+    setApplicationSubmitting(true);
+    try {
+      await applicationSubmitHandler();
+    } finally {
+      setApplicationSubmitting(false);
+    }
+  };
   const [profile, setProfile] = useState(initialProfile);
   const [savedProfile, setSavedProfile] = useState(initialProfile);
   const [errors, setErrors] = useState({});
@@ -39,6 +52,8 @@ function TutorProfileForm({ applicationMode = false }) {
   const [applicationApproved, setApplicationApproved] = useState(false);
   const [verifiedExpertise, setVerifiedExpertise] = useState([]);
   const [profileComplete, setProfileComplete] = useState(false);
+  const [applicationSubmitHandler, setApplicationSubmitHandler] = useState(null);
+  const [applicationSubmitting, setApplicationSubmitting] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -439,7 +454,7 @@ function TutorProfileForm({ applicationMode = false }) {
 
           </fieldset>
           {profileComplete || profileLocked ? (
-            <Qualifications embedded profileReady />
+            <Qualifications embedded profileReady registerApplicationSubmit={registerApplicationSubmit} />
           ) : (
             <section className="qualification-info">
               <p>Save your basic details above to unlock qualifications, subject selection, and document uploads. You can delete your account below instead.</p>
@@ -568,6 +583,22 @@ function TutorProfileForm({ applicationMode = false }) {
               </button>
             ) : null}
           </div>
+          {applicationMode && profileComplete && !profileLocked && !applicationApproved && (
+            <section className="qualification-submit-panel" aria-label="Submit tutor application">
+              <div>
+                <h2>Submit your tutor application</h2>
+                <p>Make sure your qualifications, identity proof, subjects, teaching mode, experience, and introduction are complete. The application will be sent to the admin team for verification.</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary qualification-submit"
+                onClick={handleFinalApplicationSubmit}
+                disabled={!applicationSubmitHandler || applicationSubmitting || saving || loading}
+              >
+                {applicationSubmitting ? 'Submitting...' : 'Submit tutor application'}
+              </button>
+            </section>
+          )}
         </form>
         <div className="profile-danger-zone">
           <div>
