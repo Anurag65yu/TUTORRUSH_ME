@@ -91,7 +91,8 @@ To grant an existing user administrator access out-of-band, set `ADMIN_EMAIL` in
 | GET/PUT | `/students/profile` | Verified user | Read/create/update the caller's student profile |
 | GET/PUT | `/tutors/profile` | Verified user | Read/create/update tutor profile details; after approval, only the bio can be updated |
 | POST/DELETE | `/tutors/profile/identity-document` | Verified tutor | Upload/remove one private government ID document (PDF/JPG/PNG, max 5 MB) while the application is a draft |
-| POST/DELETE | `/tutors/profile/qualifications` and `/tutors/profile/qualifications/:qualificationId` | Verified tutor | Add/remove qualifications while the application is a draft |
+| POST/DELETE | `/tutors/profile/qualifications` and `/tutors/profile/qualifications/:qualificationId` | Verified tutor | Add/remove qualifications while the application is a draft; each new qualification includes the subject it supports |
+| PATCH | `/tutors/profile/qualifications/:qualificationId` | Verified tutor | Link an existing draft qualification to a selected teaching subject |
 | POST/DELETE | `/tutors/profile/qualifications/:qualificationId/document` | Verified user | Upload/remove a private PDF/JPG/PNG qualification document (max 5 MB) |
 | POST | `/tutors/profile/application` | Verified tutor | Submit selected subjects, teaching topics, ID proof, qualifications, and documents for admin review; may include a fresh GPS fix to save as the private tutor service-area point for approximate nearby distances |
 | PATCH | `/tutors/profile/accepting-requests` | Approved tutor | Go online/offline to control whether new student requests are sent to the tutor |
