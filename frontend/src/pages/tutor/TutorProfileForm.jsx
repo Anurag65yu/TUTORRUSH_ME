@@ -227,7 +227,9 @@ function TutorProfileForm({ applicationMode = false }) {
       setSavedProfile(saved);
       setProfileComplete(true);
       setIsEditing(false);
-      setNotice('Your tutor profile has been saved.');
+      setNotice(applicationMode
+        ? 'Your basic details are saved. Continue below to add qualifications, choose subjects and topics, and upload verification documents. Submit the complete tutor application at the bottom.'
+        : 'Your tutor profile has been saved.');
     } catch (requestError) {
       setError(errorMessage(requestError, 'Unable to save your tutor profile.'));
     } finally {
@@ -542,7 +544,7 @@ function TutorProfileForm({ applicationMode = false }) {
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={saving || loading}>
                   <Save size={18} />
-                  {saving ? 'Saving...' : 'Save profile'}
+                  {saving ? 'Saving...' : applicationMode ? 'Save details & continue' : 'Save profile'}
                 </button>
               </>
             ) : !profileLocked || applicationApproved ? (
