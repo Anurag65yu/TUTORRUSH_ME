@@ -111,6 +111,7 @@ async function verifyGoogleIdToken(token) {
     sub: claims.sub,
     email: claims.email.trim().toLowerCase(),
     name: typeof claims.name === "string" ? claims.name.trim() : "",
+    picture: typeof claims.picture === "string" && /^https:\/\/(?:lh3\.googleusercontent\.com|lh[0-9]+\.googleusercontent\.com|googleusercontent\.com|[a-z0-9-]+\.ggpht\.com)\//i.test(claims.picture) ? claims.picture : "",
     iat: claims.iat,
   };
 }
