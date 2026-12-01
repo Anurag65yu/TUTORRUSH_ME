@@ -10,7 +10,6 @@ import {
   Save,
   RotateCcw,
   CheckCircle,
-  Camera,
   Pencil,
 } from 'lucide-react';
 
@@ -19,6 +18,7 @@ import DeleteAccountButton from '../../components/DeleteAccountButton.jsx';
 import ChangePasswordForm from '../../components/ChangePasswordForm.jsx';
 import AuthContext from '../../context/AuthContext.jsx';
 import { api, clearSession, errorMessage } from '../../services/api.js';
+import ProfileAvatar from '../../components/ProfileAvatar.jsx';
 
 const initialProfile = {
   fullName: '',
@@ -160,12 +160,13 @@ function StudentProfile() {
 
         <div className="student-profile-content">
           <aside className="student-profile-sidebar-card">
-            <div className="student-profile-avatar">
-              <span>{initials}</span>
-              <div className="student-profile-avatar-camera">
-                <Camera size={15} />
-              </div>
-            </div>
+            <ProfileAvatar
+              user={auth.user}
+              className="student-profile-avatar"
+              editable
+              initials={initials}
+            />
+            <p className="profile-photo-optional-note">Profile photo · optional</p>
 
             <h2>{profile.fullName || 'Your Name'}</h2>
 
