@@ -437,6 +437,15 @@ function TutorProfileForm({ applicationMode = false }) {
             </div>
           </section>
 
+          </fieldset>
+          {profileComplete || profileLocked ? (
+            <Qualifications embedded profileReady />
+          ) : (
+            <section className="qualification-info">
+              <p>Save your basic details above to unlock qualifications, subject selection, and document uploads. You can delete your account below instead.</p>
+            </section>
+          )}
+          <fieldset className="tutor-profile-edit-fields" disabled={profileLocked || !isEditing || loading || saving}>
           <section className="tutor-form-section">
             <div className="tutor-form-section-heading">
               <div className="tutor-form-section-icon">
@@ -560,13 +569,6 @@ function TutorProfileForm({ applicationMode = false }) {
             ) : null}
           </div>
         </form>
-        {profileComplete || profileLocked ? (
-          <Qualifications embedded profileReady />
-        ) : (
-          <section className="qualification-info">
-            <p>Save your tutor details above to continue with teaching topics, qualifications, and document uploads.</p>
-          </section>
-        )}
         <div className="profile-danger-zone">
           <div>
             <h3>Delete account</h3>
