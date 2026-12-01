@@ -99,6 +99,17 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
 
   const handleSubmit = async (event) => {
     event?.preventDefault?.();
+    const passingYear = Number(form.year);
+    if (
+      !form.title.trim() ||
+      !form.institution.trim() ||
+      !Number.isInteger(passingYear) ||
+      passingYear < 1950 ||
+      passingYear > new Date().getFullYear()
+    ) {
+      setError('Enter the qualification, institution or board, and a valid passing year.');
+      return;
+    }
     if (await addQualification({
       title: form.title.trim(),
       institution: form.institution.trim(),
