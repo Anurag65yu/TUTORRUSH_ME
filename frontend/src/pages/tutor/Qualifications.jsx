@@ -361,7 +361,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                 </div>
               </div>
               {subjects.length ? (
-                <div className="qualification-subject-options">
+                <div className="tutor-subject-options qualification-subject-options">
                   {subjects.map((subject) => (
                     <div className="qualification-subject-application" key={subject._id}>
                       <label className="tutor-subject-option">
