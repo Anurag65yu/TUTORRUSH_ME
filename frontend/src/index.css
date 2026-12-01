@@ -11525,3 +11525,20 @@ img {
     padding: 14px;
   }
 }
+
+.profile-avatar-remove {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.profile-avatar-remove:hover:not(:disabled) {
+  color: #b91c1c;
+  text-decoration: underline;
+}
+.profile-avatar-remove:disabled {
+  cursor: progress;
+}
