@@ -244,7 +244,7 @@ function TutorProfileForm({ applicationMode = false }) {
       setProfileComplete(true);
       setIsEditing(false);
       setNotice(applicationMode
-        ? 'Your basic details are saved. Continue below to add qualifications, choose subjects and topics, and upload verification documents. Submit the complete tutor application at the bottom.'
+        ? 'Your profile details are saved. The subject, qualification, and ID sections below are now available in place.'
         : 'Your tutor profile has been saved.');
     } catch (requestError) {
       setError(errorMessage(requestError, 'Unable to save your tutor profile.'));
@@ -296,7 +296,7 @@ function TutorProfileForm({ applicationMode = false }) {
             <h1>{applicationMode ? 'Tutor application' : 'My Tutor Profile'}</h1>
             <p>
               {applicationMode
-                ? 'Complete the full application below with your personal details, qualifications, subjects, teaching mode, and verification documents. You can set your hourly rate after approval in My Pricing.'
+                ? 'Complete each section in order. Save your profile details, choose subjects, add a related qualification document, and upload your government ID. Both document types are required before submission.'
                 : applicationApproved
                 ? 'Your approved teaching details are shown to students. Update your introduction whenever you like.'
                 : 'Complete your profile, teaching topics, qualifications, and supporting documents together in this application.'}
@@ -454,13 +454,6 @@ function TutorProfileForm({ applicationMode = false }) {
           </section>
 
           </fieldset>
-          {profileComplete || profileLocked ? (
-            <Qualifications embedded profileReady registerApplicationSubmit={registerApplicationSubmit} />
-          ) : (
-            <section className="qualification-info">
-              <p>Save your basic details above to unlock qualifications, subject selection, and document uploads. You can delete your account below instead.</p>
-            </section>
-          )}
           <fieldset className="tutor-profile-edit-fields" disabled={profileLocked || !isEditing || loading || saving}>
           <section className="tutor-form-section">
             <div className="tutor-form-section-heading">
@@ -569,7 +562,7 @@ function TutorProfileForm({ applicationMode = false }) {
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={saving || loading}>
                   <Save size={18} />
-                  {saving ? 'Saving...' : applicationMode ? 'Save details & continue' : 'Save profile'}
+                  {saving ? 'Saving...' : applicationMode ? 'Save profile details' : 'Save profile'}
                 </button>
               </>
             ) : !profileLocked || applicationApproved ? (
@@ -584,6 +577,9 @@ function TutorProfileForm({ applicationMode = false }) {
               </button>
             ) : null}
           </div>
+          {applicationMode && (
+            <Qualifications embedded profileReady={profileComplete || profileLocked} registerApplicationSubmit={registerApplicationSubmit} />
+          )}
           {applicationMode && profileComplete && !profileLocked && !applicationApproved && (
             <section className="qualification-submit-panel" aria-label="Submit tutor application">
               <div>
