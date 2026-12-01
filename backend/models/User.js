@@ -34,6 +34,23 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    avatarUrl: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
+    },
+
+    googlePicture: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
+    },
+
+    avatarStoragePath: {
+      type: String,
+      select: false,
+    },
+
     role: {
       type: String,
       enum: ["STUDENT", "TUTOR", "ADMIN"],
