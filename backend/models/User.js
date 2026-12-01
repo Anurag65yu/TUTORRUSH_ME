@@ -22,7 +22,15 @@ const userSchema = new mongoose.Schema(
 
     passwordHash: {
       type: String,
-      required: true,
+      required: false,
+      select: false,
+    },
+
+    googleSub: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
       select: false,
     },
 

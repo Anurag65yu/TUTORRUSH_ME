@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout.jsx';
 import AuthContext from '../context/AuthContext.jsx';
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 import { errorMessage } from '../services/api.js';
 
 function Login() {
@@ -25,6 +26,7 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -35,6 +37,31 @@ function Login() {
     }));
 
     setError('');
+  };
+
+  const navigateForUser = (user) => {
+    const roles = user.roles?.length ? user.roles : [user.role];
+    const requestedPath = location.state?.from?.pathname;
+    const defaultPath = roles.includes('ADMIN')
+      ? '/admin/dashboard'
+      : (user.role === 'TUTOR' ||
+        (roles.includes('TUTOR') && !roles.includes('STUDENT')))
+        ? '/tutor/dashboard'
+        : '/student/dashboard';
+    navigate(requestedPath || defaultPath, { replace: true });
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    setGoogleLoading(true);
+    setError('');
+    try {
+      const user = await auth.loginWithGoogle({ credential, mode: 'login' });
+      navigateForUser(user);
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to sign in with Google.'));
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -53,16 +80,7 @@ function Login() {
         email: formData.email.trim(),
         password: formData.password,
       });
-      const roles = user.roles?.length ? user.roles : [user.role];
-      const requestedPath = location.state?.from?.pathname;
-      const defaultPath = roles.includes('ADMIN')
-        ? '/admin/dashboard'
-        : (user.role === 'TUTOR' ||
-          (roles.includes('TUTOR') && !roles.includes('STUDENT')))
-          ? '/tutor/dashboard'
-          : '/student/dashboard';
-
-      navigate(requestedPath || defaultPath, { replace: true });
+      navigateForUser(user);
     } catch (requestError) {
       setError(errorMessage(requestError, 'Unable to sign in. Please try again.'));
     } finally {
@@ -125,6 +143,20 @@ function Login() {
                 <div className="auth-error" role="alert">
                   {error}
                 </div>
+              )}
+
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+                <>
+                  <GoogleAuthButton
+                    text="signin_with"
+                    onCredential={handleGoogleCredential}
+                    onError={setError}
+                  />
+                  {googleLoading && <p className="auth-helper-note">Signing in with Google…</p>}
+                  <div className="auth-divider auth-google-divider">
+                    <span>OR CONTINUE WITH EMAIL</span>
+                  </div>
+                </>
               )}
 
               <form onSubmit={handleSubmit}>

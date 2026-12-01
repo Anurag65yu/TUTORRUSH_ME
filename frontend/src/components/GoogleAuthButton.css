@@ -1,0 +1,23 @@
+.google-auth-wrap {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 4px;
+}
+
+.google-auth-button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+}
+
+.google-auth-button iframe {
+  max-width: 100%;
+}
+
+.auth-google-divider {
+  margin-top: 22px;
+  margin-bottom: 12px;
+}

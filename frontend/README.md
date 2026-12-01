@@ -21,6 +21,31 @@ Start the backend on port 5000 before using the app locally. Vite proxies
 for local development. Copy `.env.example` to `.env` only when changing the
 backend target or deploying the frontend separately.
 
+## Google sign-in setup
+
+Google sign-in is an optional alternative to the existing email/password
+authentication. Both methods use the same TutorRush user records, role
+permissions, and session/token system.
+
+1. In Google Cloud Console, configure the OAuth consent screen and create an
+   OAuth client ID with application type **Web application**.
+2. Add authorized JavaScript origins:
+   - `https://tutorrush.me`
+   - `https://www.tutorrush.me`
+   - `http://localhost:5173` (local Vite development)
+3. Set the same Google OAuth **Client ID** in Render:
+   - Frontend service: `VITE_GOOGLE_CLIENT_ID`
+   - Backend service: `GOOGLE_CLIENT_ID`
+4. Redeploy both services after adding the environment variables.
+
+The client ID is public and may be included in the frontend. Do not add a
+Google client secret to the React frontend or any `VITE_*` variable. The
+backend verifies Google's signed ID token and only accepts verified Google
+email addresses. A first-time Google registration uses the selected Student
+or Tutor role; matching verified email accounts can link to Google and keep
+their existing TutorRush profile. Existing email/password signup and login
+remain available.
+
 ## Stack
 
 - React 19, React Router 7
