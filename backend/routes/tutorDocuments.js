@@ -202,6 +202,27 @@ router.post(
   }
 );
 
+router.patch(
+  "/profile/qualifications/:qualificationId",
+  requireAuth,
+  requireVerifiedEmail,
+  async (req, res) => {
+    const qualificationId = idParam(req.params.qualificationId);
+    const subject = req.body?.subject;
+    if (typeof subject !== "string" || !subject.trim() || subject.trim().length > 100) {
+      throw new HttpError(400, "Choose the teaching subject this qualification supports.");
+    }
+    const tutor = await findTutorForApplication(req.user.id);
+    const qualification = tutor.qualifications.id(qualificationId);
+    if (!qualification) {
+      throw new HttpError(404, "Qualification not found.");
+    }
+    qualification.subject = subject.trim();
+    await tutor.save();
+    res.json({ qualification: publicQualification(qualification) });
+  }
+);
+
 router.post(
   "/profile/qualifications/:qualificationId/document",
   requireAuth,
