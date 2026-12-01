@@ -364,13 +364,42 @@ router.patch("/me", requireAuth, async (req, res) => {
 
 router.delete("/account", requireAuth, async (req, res) => {
   const password = req.body?.password;
-  if (typeof password !== "string" || !password) {
-    throw new HttpError(400, "Your current password is required.");
+  const googleCredential = req.body?.googleCredential;
+  const hasPassword = typeof password === "string" && password.length > 0;
+  const hasGoogleCredential =
+    typeof googleCredential === "string" && googleCredential.length > 0;
+
+  if (hasPassword === hasGoogleCredential) {
+    throw new HttpError(
+      400,
+      "Confirm account deletion with either your password or Google."
+    );
   }
 
-  const user = await User.findById(req.user.id).select("+passwordHash");
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    throw new HttpError(401, "Current password is incorrect.");
+  const user = await User.findById(req.user.id)
+    .select("+passwordHash +googleSub");
+  if (!user) {
+    throw new HttpError(401, "Your account could not be verified.");
+  }
+
+  if (hasPassword) {
+    if (!user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+      throw new HttpError(401, "Current password is incorrect.");
+    }
+  } else {
+    const google = await verifyGoogleIdToken(googleCredential);
+    const recentlyIssued = Number.isFinite(google.iat) &&
+      Math.floor(Date.now() / 1000) - google.iat <= 5 * 60;
+    const identityMatches = user.googleSub
+      ? user.googleSub === google.sub
+      : user.emailVerified && user.email === google.email;
+
+    if (!recentlyIssued || !identityMatches) {
+      throw new HttpError(
+        401,
+        "Please confirm with the Google account linked to your TutorRush account."
+      );
+    }
   }
 
   const [student, tutor] = await Promise.all([
@@ -618,6 +647,7 @@ router.delete("/account", requireAuth, async (req, res) => {
             emailVerificationExpiresAt: "",
             passwordResetTokenHash: "",
             passwordResetExpiresAt: "",
+            googleSub: "",
           },
         },
         { session }
