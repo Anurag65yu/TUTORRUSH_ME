@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
-  AlertCircle,
   BookOpen,
   CheckCircle2,
   FileText,
@@ -343,17 +342,18 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
         {error && <div className="qualification-message" role="alert">{error}</div>}
         {message && <div className="qualification-message" role="status">{message}</div>}
 
-        {!loading && !detailsReady ? (
+        {!loading && !detailsReady && (
           <section className="qualification-info qualification-step-card">
             <div className="qualification-card-heading">
               <div className="qualification-heading-icon"><CheckCircle2 size={20} /></div>
               <div>
-                <h2>First, save your profile details</h2>
-                <p>Your name, contact details, experience, teaching mode, and introduction are saved in the sections above. Then these application sections unlock right here—nothing moves or opens in a pop-up.</p>
+                <h2>Save your profile details to unlock the application</h2>
+                <p>All application sections stay visible below in the same order. Save your personal and professional details above to enable subject selection and secure document uploads.</p>
               </div>
             </div>
           </section>
-        ) : !loading && (
+        )}
+        {!loading && (
           <>
             <section className="qualification-application-status status-draft" aria-live="polite">
               <strong>Application checklist</strong>
