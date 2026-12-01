@@ -215,7 +215,7 @@ function Register() {
                   </select>
                 </div>
 
-                {!notice && (
+                {!notice && import.meta.env.VITE_GOOGLE_CLIENT_ID && (
                   <>
                     <GoogleAuthButton
                       text="signup_with"
