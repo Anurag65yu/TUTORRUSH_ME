@@ -172,8 +172,17 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
       setError('Select at least one subject and add a teaching topic for it.');
       return;
     }
+    const qualificationSubjectsMatch = qualifications.length > 0 &&
+      qualifications.every((qualification) =>
+        qualification.subject &&
+        selectedSubjects.some((subject) => subject.name === qualification.subject)
+      );
+    if (!qualificationSubjectsMatch) {
+      setError('Link every qualification to one of the subjects you selected.');
+      return;
+    }
     if (!allDocumentsUploaded) {
-      setError('Upload your identity proof and a supporting document for every qualification before submitting.');
+      setError('Upload your government ID and a supporting document for every qualification before submitting.');
       return;
     }
 
@@ -200,7 +209,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
     } finally {
       setSaving(false);
     }
-  }, [selectedSubjectIds, subjectTopics, allDocumentsUploaded, embedded, navigate]);
+  }, [selectedSubjectIds, subjectTopics, selectedSubjects, qualifications, allDocumentsUploaded, embedded, navigate]);
 
   useEffect(() => {
     if (!embedded || !registerApplicationSubmit) return undefined;
