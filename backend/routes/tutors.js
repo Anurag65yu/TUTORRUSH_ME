@@ -373,10 +373,11 @@ router.post(
     }
     if (tutor.qualifications.some(qualification =>
       !qualification.institution?.trim() ||
+      !qualification.subject?.trim() ||
       !Number.isInteger(qualification.year) ||
       !qualification.documentReference
     )) {
-      throw new HttpError(400, "Every qualification must include its institution, passing year, and supporting document.");
+      throw new HttpError(400, "Every qualification must include its teaching subject, institution, passing year, and supporting document.");
     }
 
     tutor.expertise = expertise;
