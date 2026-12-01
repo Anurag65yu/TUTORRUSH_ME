@@ -580,17 +580,17 @@ function TutorProfileForm({ applicationMode = false }) {
           {applicationMode && (
             <Qualifications embedded profileReady={profileComplete || profileLocked} registerApplicationSubmit={registerApplicationSubmit} />
           )}
-          {applicationMode && profileComplete && !profileLocked && !applicationApproved && (
+          {applicationMode && !profileLocked && !applicationApproved && (
             <section className="qualification-submit-panel" aria-label="Submit tutor application">
               <div>
                 <h2>Submit your tutor application</h2>
-                <p>Make sure your qualifications, identity proof, subjects, teaching mode, experience, and introduction are complete. The application will be sent to the admin team for verification.</p>
+                <p>{profileComplete ? 'Review your selected subjects, subject-related qualification documents, and government ID. The application will be sent to the TutorRush team for verification.' : 'Save your personal and professional details above, then complete the subject and document sections. You can submit only after all required details and both document types are complete.'}</p>
               </div>
               <button
                 type="button"
                 className="btn btn-primary qualification-submit"
                 onClick={handleFinalApplicationSubmit}
-                disabled={!applicationSubmitHandler || applicationSubmitting || saving || loading}
+                disabled={!profileComplete || !applicationSubmitHandler || applicationSubmitting || saving || loading}
               >
                 {applicationSubmitting ? 'Submitting...' : 'Submit tutor application'}
               </button>
