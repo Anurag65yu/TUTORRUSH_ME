@@ -124,7 +124,25 @@ function Qualifications({ embedded = false, profileReady = false }) {
       .finally(() => setSaving(false));
   };
 
-  const handleApplicationSubmit = async () => {
+  const applicationLocked = applicationStatus !== 'DRAFT';
+  const allDocumentsUploaded = qualifications.length > 0 &&
+    qualifications.every((qualification) => qualification.hasDocument) &&
+    identityDocument?.hasDocument;
+
+  const handleApplicationSubmit = useCallback(async () => {
+    const hasTopics = selectedSubjectIds.length > 0 &&
+      selectedSubjectIds.every((id) =>
+        (subjectTopics[id] || '').split(',').some((topic) => topic.trim())
+      );
+    if (!hasTopics) {
+      setError('Select at least one subject and add a teaching topic for it.');
+      return;
+    }
+    if (!allDocumentsUploaded) {
+      setError('Upload your identity proof and a supporting document for every qualification before submitting.');
+      return;
+    }
+
     setSaving(true);
     setError('');
     setMessage('');
@@ -148,12 +166,13 @@ function Qualifications({ embedded = false, profileReady = false }) {
     } finally {
       setSaving(false);
     }
-  };
+  }, [selectedSubjectIds, subjectTopics, allDocumentsUploaded, embedded, navigate]);
 
-  const applicationLocked = applicationStatus !== 'DRAFT';
-  const allDocumentsUploaded = qualifications.length > 0 &&
-    qualifications.every((qualification) => qualification.hasDocument) &&
-    identityDocument?.hasDocument;
+  useEffect(() => {
+    if (!embedded || !registerApplicationSubmit) return undefined;
+    registerApplicationSubmit(handleApplicationSubmit);
+    return () => registerApplicationSubmit(null);
+  }, [embedded, registerApplicationSubmit, handleApplicationSubmit]);
   const detailsReady = profileReady || (profileExists && profileComplete);
   const Layout = embedded ? Fragment : TutorLayout;
 
@@ -512,7 +531,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
                 </p>
               </section>
             )}
-          {!applicationLocked && (
+          {!applicationLocked && !embedded && (
             <section className="qualification-submit-panel" aria-label="Submit tutor application">
               <div>
                 <h2>Ready to submit?</h2>
