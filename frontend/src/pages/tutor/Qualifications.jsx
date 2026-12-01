@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -12,7 +12,7 @@ import TutorLayout from '../../layouts/TutorLayout.jsx';
 import { api, errorMessage } from '../../services/api.js';
 import { getSavedCurrentLocation } from '../../services/location.js';
 
-function Qualifications({ embedded = false, profileReady = false }) {
+function Qualifications({ embedded = false, profileReady = false, registerApplicationSubmit }) {
   const navigate = useNavigate();
   const [profileExists, setProfileExists] = useState(false);
   const [profileComplete, setProfileComplete] = useState(false);
@@ -47,8 +47,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
           /^[6-9]\d{9}$/.test(tutor.userId?.phone || '') &&
           tutor.location?.city?.trim() &&
           tutor.experienceYears >= 0 &&
-          tutor.teachingModes?.length &&
-          tutor.pricing?.hourlyRatePaise > 0
+          tutor.teachingModes?.length
         ));
         setQualifications(tutor?.qualifications || []);
         setIdentityDocument(tutor?.identityDocument || null);
@@ -99,7 +98,18 @@ function Qualifications({ embedded = false, profileReady = false }) {
   };
 
   const handleSubmit = async (event) => {
-    event.preventDefault();
+    event?.preventDefault?.();
+    const passingYear = Number(form.year);
+    if (
+      !form.title.trim() ||
+      !form.institution.trim() ||
+      !Number.isInteger(passingYear) ||
+      passingYear < 1950 ||
+      passingYear > new Date().getFullYear()
+    ) {
+      setError('Enter the qualification, institution or board, and a valid passing year.');
+      return;
+    }
     if (await addQualification({
       title: form.title.trim(),
       institution: form.institution.trim(),
@@ -125,7 +135,25 @@ function Qualifications({ embedded = false, profileReady = false }) {
       .finally(() => setSaving(false));
   };
 
-  const handleApplicationSubmit = async () => {
+  const applicationLocked = applicationStatus !== 'DRAFT';
+  const allDocumentsUploaded = qualifications.length > 0 &&
+    qualifications.every((qualification) => qualification.hasDocument) &&
+    identityDocument?.hasDocument;
+
+  const handleApplicationSubmit = useCallback(async () => {
+    const hasTopics = selectedSubjectIds.length > 0 &&
+      selectedSubjectIds.every((id) =>
+        (subjectTopics[id] || '').split(',').some((topic) => topic.trim())
+      );
+    if (!hasTopics) {
+      setError('Select at least one subject and add a teaching topic for it.');
+      return;
+    }
+    if (!allDocumentsUploaded) {
+      setError('Upload your identity proof and a supporting document for every qualification before submitting.');
+      return;
+    }
+
     setSaving(true);
     setError('');
     setMessage('');
@@ -149,12 +177,13 @@ function Qualifications({ embedded = false, profileReady = false }) {
     } finally {
       setSaving(false);
     }
-  };
+  }, [selectedSubjectIds, subjectTopics, allDocumentsUploaded, embedded, navigate]);
 
-  const applicationLocked = applicationStatus !== 'DRAFT';
-  const allDocumentsUploaded = qualifications.length > 0 &&
-    qualifications.every((qualification) => qualification.hasDocument) &&
-    identityDocument?.hasDocument;
+  useEffect(() => {
+    if (!embedded || !registerApplicationSubmit) return undefined;
+    registerApplicationSubmit(handleApplicationSubmit);
+    return () => registerApplicationSubmit(null);
+  }, [embedded, registerApplicationSubmit, handleApplicationSubmit]);
   const detailsReady = profileReady || (profileExists && profileComplete);
   const Layout = embedded ? Fragment : TutorLayout;
 
@@ -282,7 +311,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
 
         {!loading && !detailsReady ? (
           <section className="qualification-info">
-            <p>Before applying, save your full name and valid mobile number, city, introduction, experience, rate and teaching mode. You can choose when to accept requests after approval.</p>
+            <p>Before applying, save your personal details, city, professional introduction, experience, and teaching mode. You can choose when to accept requests after approval.</p>
             {!embedded && <div className="tutor-application-actions">
               <Link to="/tutor/profile" className="btn btn-primary">Complete tutor profile</Link>
             </div>}
@@ -291,7 +320,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
           <>
             <section className={`qualification-application-status status-${applicationStatus.toLowerCase()}`} aria-live="polite">
               <strong>Application status: {applicationStatus.replaceAll('_', ' ')}</strong>
-              {applicationStatus === 'DRAFT' && <span>Your profile is separate. Add subjects and qualifications below, then submit this application for review.</span>}
+              {applicationStatus === 'DRAFT' && <span>Your basic details are saved. Complete your qualifications, subjects, topics, and documents below, then submit the application for review.</span>}
               {applicationStatus === 'SUBMITTED' && <span>Your application is with the admin team. Your teaching subjects and documents are locked while it is under review.</span>}
               {applicationStatus === 'INTERVIEW_SCHEDULED' && interview?.scheduledAt && (
                 <span>
@@ -345,63 +374,13 @@ function Qualifications({ embedded = false, profileReady = false }) {
               </section>
             )}
 
-            {!applicationLocked && (
-              <section className="qualification-form-card qualification-application-card">
-                <div className="qualification-card-heading">
-                  <div className="qualification-heading-icon"><BookOpen size={20} /></div>
-                  <div><h2>Teaching application</h2><p>Select the subjects you want to teach.</p></div>
-                </div>
-                {subjects.length ? (
-                  <div className="tutor-subject-options qualification-subject-options">
-                    {subjects.map((subject) => (
-                      <div className="qualification-subject-application" key={subject._id}>
-                        <label className="tutor-subject-option">
-                          <input
-                            type="checkbox"
-                            checked={selectedSubjectIds.includes(subject._id)}
-                            onChange={() => setSelectedSubjectIds((current) =>
-                              current.includes(subject._id)
-                                ? current.filter((id) => id !== subject._id)
-                                : [...current, subject._id]
-                            )}
-                          />
-                          <span>{subject.name}</span>
-                        </label>
-                        {selectedSubjectIds.includes(subject._id) && (
-                          <input
-                            className="qualification-subject-topics"
-                            value={subjectTopics[subject._id] || ''}
-                            onChange={(event) => setSubjectTopics((current) => ({
-                              ...current,
-                              [subject._id]: event.target.value,
-                            }))}
-                            placeholder="Topics you can teach (comma-separated)"
-                            aria-label={`Topics you teach in ${subject.name}`}
-                            required
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p role="status">There are no active catalogue subjects to apply for.</p>
-                )}
-                <p className="qualification-application-help">
-                  Add at least one topic for each selected subject, upload one identity proof, and attach a supporting PDF/JPG/PNG document to every qualification. Admins manually review documents before making a decision.
-                </p>
-                <p className="qualification-application-help">
-                  Your current location pin will be saved as your teaching service area to calculate approximate distance for students. Your exact coordinates are never shown on your public profile. If location access is unavailable, you can still apply using the city entered in your profile.
-                </p>
-              </section>
-            )}
-
           <div className="qualification-grid">
             <section className="qualification-form-card">
               <div className="qualification-card-heading">
                 <div className="qualification-heading-icon"><Plus size={20} /></div>
                 <div><h2>Add subject-related credential</h2><p>Upload a certificate or other document that supports the subject or topic you want to teach.</p></div>
               </div>
-              {!applicationLocked ? <form onSubmit={handleSubmit}>
+              {!applicationLocked ? <div className="qualification-add-form">
                 <div className="form-group">
                   <label htmlFor="qualification-degree">Degree / Qualification *</label>
                   <input
@@ -434,11 +413,11 @@ function Qualifications({ embedded = false, profileReady = false }) {
                     required
                   />
                 </div>
-                <button type="submit" className="btn btn-primary qualification-submit" disabled={saving || Boolean(uploadingQualificationId)}>
+                <button type="button" className="btn btn-primary qualification-submit" onClick={handleSubmit} disabled={saving || Boolean(uploadingQualificationId)}>
                   <Plus size={18} />
                   {saving ? 'Saving...' : 'Add Qualification'}
                 </button>
-              </form> : <p>Your submitted qualifications are locked for admin review.</p>}
+              </div> : <p>Your submitted qualifications are locked for admin review.</p>}
             </section>
 
             <section className="qualification-list-card">
@@ -513,12 +492,62 @@ function Qualifications({ embedded = false, profileReady = false }) {
               </div>
             </section>
           </div>
-          {!applicationLocked && (
+
+            {!applicationLocked && (
+              <section className="qualification-form-card qualification-application-card">
+                <div className="qualification-card-heading">
+                  <div className="qualification-heading-icon"><BookOpen size={20} /></div>
+                  <div><h2>Teaching application</h2><p>Select the subjects you want to teach.</p></div>
+                </div>
+                {subjects.length ? (
+                  <div className="tutor-subject-options qualification-subject-options">
+                    {subjects.map((subject) => (
+                      <div className="qualification-subject-application" key={subject._id}>
+                        <label className="tutor-subject-option">
+                          <input
+                            type="checkbox"
+                            checked={selectedSubjectIds.includes(subject._id)}
+                            onChange={() => setSelectedSubjectIds((current) =>
+                              current.includes(subject._id)
+                                ? current.filter((id) => id !== subject._id)
+                                : [...current, subject._id]
+                            )}
+                          />
+                          <span>{subject.name}</span>
+                        </label>
+                        {selectedSubjectIds.includes(subject._id) && (
+                          <input
+                            className="qualification-subject-topics"
+                            value={subjectTopics[subject._id] || ''}
+                            onChange={(event) => setSubjectTopics((current) => ({
+                              ...current,
+                              [subject._id]: event.target.value,
+                            }))}
+                            placeholder="Topics you can teach (comma-separated)"
+                            aria-label={`Topics you teach in ${subject.name}`}
+                            required
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p role="status">There are no active catalogue subjects to apply for.</p>
+                )}
+                <p className="qualification-application-help">
+                  Add at least one topic for each selected subject, upload one identity proof, and attach a supporting PDF/JPG/PNG document to every qualification. Admins manually review documents before making a decision.
+                </p>
+                <p className="qualification-application-help">
+                  Your current location pin will be saved as your teaching service area to calculate approximate distance for students. Your exact coordinates are never shown on your public profile. If location access is unavailable, you can still apply using the city entered in your profile.
+                </p>
+              </section>
+            )}
+          {!applicationLocked && !embedded && (
             <section className="qualification-submit-panel" aria-label="Submit tutor application">
               <div>
                 <h2>Ready to submit?</h2>
                 <p>
-                  Review your profile, identity proof, selected subjects and topics,
+                  Review your personal details, identity proof, selected subjects and topics,
                   and uploaded credentials. You can’t edit these details while your
                   application is being reviewed.
                 </p>
@@ -534,7 +563,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
                   !allDocumentsUploaded
                 }
               >
-                {saving ? 'Submitting...' : 'Submit teaching application'}
+                {saving ? 'Submitting...' : 'Submit tutor application'}
               </button>
               {(!selectedSubjectIds.length ||
                 selectedSubjectIds.some((id) => !(subjectTopics[id] || '').split(',').some((topic) => topic.trim())) ||

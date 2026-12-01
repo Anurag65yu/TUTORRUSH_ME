@@ -628,7 +628,7 @@ function TutorVerification() {
                       <div><span>Email verified</span><strong>{selectedTutor.detail.userId?.emailVerified ? 'Yes' : 'No'}</strong></div>
                       <div><span>Account status</span><strong>{selectedTutor.detail.userId?.accountStatus || 'Unknown'}</strong></div>
                       <div><span>Experience</span><strong>{selectedTutor.detail.experienceYears ?? 0} years</strong></div>
-                      <div><span>Hourly rate</span><strong>{selectedTutor.detail.pricing?.currency || 'INR'} {((selectedTutor.detail.pricing?.hourlyRatePaise || 0) / 100).toLocaleString('en-IN')}</strong></div>
+                      <div><span>Hourly rate</span><strong>{selectedTutor.detail.pricing?.hourlyRatePaise ? `${selectedTutor.detail.pricing.currency || 'INR'} ${((selectedTutor.detail.pricing.hourlyRatePaise || 0) / 100).toLocaleString('en-IN')}` : 'Not set yet'}</strong></div>
                       <div><span>Teaching mode</span><strong>{(selectedTutor.detail.teachingModes || []).join(', ') || 'Not provided'}</strong></div>
                       <div><span>Location</span><strong>{[selectedTutor.detail.location?.city, selectedTutor.detail.location?.state, selectedTutor.detail.location?.country].filter(Boolean).join(', ') || 'Not provided'}</strong></div>
                       <div><span>Accepting requests</span><strong>{selectedTutor.detail.acceptingRequests ? 'Online' : 'Offline'}</strong></div>

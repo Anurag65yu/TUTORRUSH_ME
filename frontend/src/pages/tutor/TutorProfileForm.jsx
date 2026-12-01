@@ -1,5 +1,5 @@
 
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UserRound,
@@ -22,7 +22,6 @@ const initialProfile = {
   email: '',
   phone: '',
   experience: '',
-  hourlyRate: '',
   teachingMode: 'Both',
   location: '',
   locationCoordinates: null,
@@ -40,10 +39,26 @@ function TutorProfileForm({ applicationMode = false }) {
   const [applicationApproved, setApplicationApproved] = useState(false);
   const [verifiedExpertise, setVerifiedExpertise] = useState([]);
   const [profileComplete, setProfileComplete] = useState(false);
+  const [applicationSubmitHandler, setApplicationSubmitHandler] = useState(null);
+  const [applicationSubmitting, setApplicationSubmitting] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const registerApplicationSubmit = useCallback(
+    (handler) => setApplicationSubmitHandler(() => handler),
+    []
+  );
+  const handleFinalApplicationSubmit = async () => {
+    if (!applicationSubmitHandler) return;
+    setApplicationSubmitting(true);
+    try {
+      await applicationSubmitHandler();
+    } finally {
+      setApplicationSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -64,8 +79,7 @@ function TutorProfileForm({ applicationMode = false }) {
             /^[6-9]\d{9}$/.test(account.phone || '') &&
             tutor.location?.city?.trim() &&
             tutor.experienceYears >= 0 &&
-            tutor.teachingModes?.length &&
-            tutor.pricing?.hourlyRatePaise > 0
+            tutor.teachingModes?.length
           );
           const locked = [
             'SUBMITTED',
@@ -79,7 +93,6 @@ function TutorProfileForm({ applicationMode = false }) {
             email: account.email || '',
             phone: account.phone || '',
             experience: String(tutor.experienceYears ?? ''),
-            hourlyRate: String((tutor.pricing?.hourlyRatePaise || 0) / 100 || ''),
             teachingMode: (tutor.teachingModes || []).length === 2
               ? 'Both'
               : tutor.teachingModes?.[0] === 'OFFLINE' ? 'Offline' : 'Online',
@@ -178,9 +191,6 @@ function TutorProfileForm({ applicationMode = false }) {
     } else if (profile.bio.trim().length < 30) {
       newErrors.bio = 'Your introduction should contain at least 30 characters.';
     }
-    if (!Number.isFinite(Number(profile.hourlyRate)) || Number(profile.hourlyRate) < 1) {
-      newErrors.hourlyRate = 'Enter a valid hourly rate.';
-    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -215,10 +225,6 @@ function TutorProfileForm({ applicationMode = false }) {
         teachingModes: profile.teachingMode === 'Both'
           ? ['ONLINE', 'OFFLINE']
           : [profile.teachingMode.toUpperCase()],
-        pricing: {
-          hourlyRatePaise: Math.round(Number(profile.hourlyRate) * 100),
-          currency: 'INR',
-        },
         location: {
           city: profile.location.trim(),
           ...(profile.locationCoordinates
@@ -237,7 +243,9 @@ function TutorProfileForm({ applicationMode = false }) {
       setSavedProfile(saved);
       setProfileComplete(true);
       setIsEditing(false);
-      setNotice('Your tutor profile has been saved.');
+      setNotice(applicationMode
+        ? 'Your basic details are saved. Continue below to add qualifications, choose subjects and topics, and upload verification documents. Submit the complete tutor application at the bottom.'
+        : 'Your tutor profile has been saved.');
     } catch (requestError) {
       setError(errorMessage(requestError, 'Unable to save your tutor profile.'));
     } finally {
@@ -264,7 +272,6 @@ function TutorProfileForm({ applicationMode = false }) {
     profile.email,
     profile.phone,
     profile.experience !== '',
-    profile.hourlyRate,
     profile.location,
     profile.bio
   ];
@@ -289,7 +296,7 @@ function TutorProfileForm({ applicationMode = false }) {
             <h1>{applicationMode ? 'Tutor application' : 'My Tutor Profile'}</h1>
             <p>
               {applicationMode
-                ? 'Complete your details, choose what you teach, and upload your ID and supporting credentials for review.'
+                ? 'Complete the full application below with your personal details, qualifications, subjects, teaching mode, and verification documents. You can set your hourly rate after approval in My Pricing.'
                 : applicationApproved
                 ? 'Your approved teaching details are shown to students. Update your introduction whenever you like.'
                 : 'Complete your profile, teaching topics, qualifications, and supporting documents together in this application.'}
@@ -446,6 +453,15 @@ function TutorProfileForm({ applicationMode = false }) {
             </div>
           </section>
 
+          </fieldset>
+          {profileComplete || profileLocked ? (
+            <Qualifications embedded profileReady registerApplicationSubmit={registerApplicationSubmit} />
+          ) : (
+            <section className="qualification-info">
+              <p>Save your basic details above to unlock qualifications, subject selection, and document uploads. You can delete your account below instead.</p>
+            </section>
+          )}
+          <fieldset className="tutor-profile-edit-fields" disabled={profileLocked || !isEditing || loading || saving}>
           <section className="tutor-form-section">
             <div className="tutor-form-section-heading">
               <div className="tutor-form-section-icon">
@@ -480,22 +496,6 @@ function TutorProfileForm({ applicationMode = false }) {
                     {errors.experience}
                   </span>
                 )}
-              </div>
-              <div className="form-group">
-                <label htmlFor="tutorHourlyRate">Hourly rate (₹) *</label>
-                <input
-                  id="tutorHourlyRate"
-                  name="hourlyRate"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={profile.hourlyRate}
-                  onChange={handleChange}
-                  disabled={applicationApproved}
-                  aria-invalid={Boolean(errors.hourlyRate)}
-                  required
-                />
-                {errors.hourlyRate && <span className="tutor-field-error">{errors.hourlyRate}</span>}
               </div>
             </div>
           </section>
@@ -569,7 +569,7 @@ function TutorProfileForm({ applicationMode = false }) {
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={saving || loading}>
                   <Save size={18} />
-                  {saving ? 'Saving...' : 'Save profile'}
+                  {saving ? 'Saving...' : applicationMode ? 'Save details & continue' : 'Save profile'}
                 </button>
               </>
             ) : !profileLocked || applicationApproved ? (
@@ -584,26 +584,31 @@ function TutorProfileForm({ applicationMode = false }) {
               </button>
             ) : null}
           </div>
-        </form>
-        {profileComplete || profileLocked ? (
-          <Qualifications embedded profileReady />
-        ) : (
-          <section className="qualification-info">
-            <p>Save your tutor details above to continue with teaching topics, qualifications, and document uploads.</p>
-          </section>
-        )}
-        {!applicationMode && (
-          <>
-            <div className="profile-danger-zone">
+          {applicationMode && profileComplete && !profileLocked && !applicationApproved && (
+            <section className="qualification-submit-panel" aria-label="Submit tutor application">
               <div>
-                <h3>Delete account</h3>
-                <p>Your login and personal details will be removed after password confirmation.</p>
+                <h2>Submit your tutor application</h2>
+                <p>Make sure your qualifications, identity proof, subjects, teaching mode, experience, and introduction are complete. The application will be sent to the admin team for verification.</p>
               </div>
-              <DeleteAccountButton onDeleted={handleAccountDeleted} />
-            </div>
-            <ChangePasswordForm />
-          </>
-        )}
+              <button
+                type="button"
+                className="btn btn-primary qualification-submit"
+                onClick={handleFinalApplicationSubmit}
+                disabled={!applicationSubmitHandler || applicationSubmitting || saving || loading}
+              >
+                {applicationSubmitting ? 'Submitting...' : 'Submit tutor application'}
+              </button>
+            </section>
+          )}
+        </form>
+        <div className="profile-danger-zone">
+          <div>
+            <h3>Delete account</h3>
+            <p>Changed your mind? You can permanently delete your account without completing or submitting this application.</p>
+          </div>
+          <DeleteAccountButton onDeleted={handleAccountDeleted} />
+        </div>
+        {!applicationMode && <ChangePasswordForm />}
       </div>
     </TutorLayout>
   );

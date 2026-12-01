@@ -100,6 +100,7 @@ router.get("/", async (req, res) => {
     verificationStatus: "APPROVED",
     profileStatus: "ACTIVE",
     acceptingRequests: true,
+    "pricing.hourlyRatePaise": { $gt: 0 },
   };
   if (req.query.subjectId) {
     filter["expertise.subjectId"] = idParam(req.query.subjectId);
@@ -124,7 +125,7 @@ router.get("/", async (req, res) => {
     if (!Number.isSafeInteger(max) || max < 1) {
       throw new HttpError(400, "maxRatePaise must be a positive integer.");
     }
-    filter["pricing.hourlyRatePaise"] = { $lte: max };
+    filter["pricing.hourlyRatePaise"] = { $gt: 0, $lte: max };
   }
 
   const committedTutorIds = await Appointment.distinct(
@@ -271,6 +272,16 @@ router.patch(
         }
         if (
           req.body.acceptingRequests &&
+          (!Number.isSafeInteger(tutor.pricing?.hourlyRatePaise) ||
+            tutor.pricing.hourlyRatePaise < 1)
+        ) {
+          throw new HttpError(
+            409,
+            "Set your hourly rate in My Pricing before accepting new requests."
+          );
+        }
+        if (
+          req.body.acceptingRequests &&
           await hasActiveTutorCommitment(tutor._id, dbSession)
         ) {
           throw new HttpError(
@@ -342,10 +353,9 @@ router.post(
       tutor.bio.trim().length < 30 ||
       !Number.isFinite(tutor.experienceYears) ||
       !tutor.teachingModes?.length ||
-      !tutor.pricing?.hourlyRatePaise ||
       !tutor.location?.city?.trim()
     ) {
-      throw new HttpError(409, "Complete your profile with a city, teaching mode, introduction, experience, and rate before applying.");
+      throw new HttpError(409, "Complete your profile with a city, teaching mode, introduction, and experience before applying.");
     }
 
     const expertise = req.body?.expertise;
@@ -424,6 +434,7 @@ router.get("/nearby", async (req, res) => {
           verificationStatus: "APPROVED",
           profileStatus: "ACTIVE",
           acceptingRequests: true,
+          "pricing.hourlyRatePaise": { $gt: 0 },
           ...(committedTutorIds.length
             ? { _id: { $nin: committedTutorIds } }
             : {}),
@@ -472,6 +483,7 @@ router.get("/:id", async (req, res) => {
     verificationStatus: "APPROVED",
     profileStatus: "ACTIVE",
     acceptingRequests: true,
+    "pricing.hourlyRatePaise": { $gt: 0 },
   })
     .select("-reviewedBy -rejectionReason -location.coordinates")
     .populate("userId", "name")
