@@ -98,7 +98,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
   };
 
   const handleSubmit = async (event) => {
-    event.preventDefault();
+    event?.preventDefault?.();
     if (await addQualification({
       title: form.title.trim(),
       institution: form.institution.trim(),
@@ -400,7 +400,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
                 <div className="qualification-heading-icon"><Plus size={20} /></div>
                 <div><h2>Add subject-related credential</h2><p>Upload a certificate or other document that supports the subject or topic you want to teach.</p></div>
               </div>
-              {!applicationLocked ? <form onSubmit={handleSubmit}>
+              {!applicationLocked ? <div className="qualification-add-form">
                 <div className="form-group">
                   <label htmlFor="qualification-degree">Degree / Qualification *</label>
                   <input
@@ -433,11 +433,11 @@ function Qualifications({ embedded = false, profileReady = false }) {
                     required
                   />
                 </div>
-                <button type="submit" className="btn btn-primary qualification-submit" disabled={saving || Boolean(uploadingQualificationId)}>
+                <button type="button" className="btn btn-primary qualification-submit" onClick={handleSubmit} disabled={saving || Boolean(uploadingQualificationId)}>
                   <Plus size={18} />
                   {saving ? 'Saving...' : 'Add Qualification'}
                 </button>
-              </form> : <p>Your submitted qualifications are locked for admin review.</p>}
+              </div> : <p>Your submitted qualifications are locked for admin review.</p>}
             </section>
 
             <section className="qualification-list-card">
@@ -533,7 +533,7 @@ function Qualifications({ embedded = false, profileReady = false }) {
                   !allDocumentsUploaded
                 }
               >
-                {saving ? 'Submitting...' : 'Submit teaching application'}
+                {saving ? 'Submitting...' : 'Submit tutor application'}
               </button>
               {(!selectedSubjectIds.length ||
                 selectedSubjectIds.some((id) => !(subjectTopics[id] || '').split(',').some((topic) => topic.trim())) ||
