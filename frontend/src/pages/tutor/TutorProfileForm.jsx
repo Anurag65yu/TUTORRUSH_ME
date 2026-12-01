@@ -22,7 +22,6 @@ const initialProfile = {
   email: '',
   phone: '',
   experience: '',
-  hourlyRate: '',
   teachingMode: 'Both',
   location: '',
   locationCoordinates: null,
@@ -64,8 +63,7 @@ function TutorProfileForm({ applicationMode = false }) {
             /^[6-9]\d{9}$/.test(account.phone || '') &&
             tutor.location?.city?.trim() &&
             tutor.experienceYears >= 0 &&
-            tutor.teachingModes?.length &&
-            tutor.pricing?.hourlyRatePaise > 0
+            tutor.teachingModes?.length
           );
           const locked = [
             'SUBMITTED',
@@ -79,7 +77,6 @@ function TutorProfileForm({ applicationMode = false }) {
             email: account.email || '',
             phone: account.phone || '',
             experience: String(tutor.experienceYears ?? ''),
-            hourlyRate: String((tutor.pricing?.hourlyRatePaise || 0) / 100 || ''),
             teachingMode: (tutor.teachingModes || []).length === 2
               ? 'Both'
               : tutor.teachingModes?.[0] === 'OFFLINE' ? 'Offline' : 'Online',
@@ -178,9 +175,6 @@ function TutorProfileForm({ applicationMode = false }) {
     } else if (profile.bio.trim().length < 30) {
       newErrors.bio = 'Your introduction should contain at least 30 characters.';
     }
-    if (!Number.isFinite(Number(profile.hourlyRate)) || Number(profile.hourlyRate) < 1) {
-      newErrors.hourlyRate = 'Enter a valid hourly rate.';
-    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -215,10 +209,6 @@ function TutorProfileForm({ applicationMode = false }) {
         teachingModes: profile.teachingMode === 'Both'
           ? ['ONLINE', 'OFFLINE']
           : [profile.teachingMode.toUpperCase()],
-        pricing: {
-          hourlyRatePaise: Math.round(Number(profile.hourlyRate) * 100),
-          currency: 'INR',
-        },
         location: {
           city: profile.location.trim(),
           ...(profile.locationCoordinates
@@ -264,7 +254,6 @@ function TutorProfileForm({ applicationMode = false }) {
     profile.email,
     profile.phone,
     profile.experience !== '',
-    profile.hourlyRate,
     profile.location,
     profile.bio
   ];
@@ -481,22 +470,6 @@ function TutorProfileForm({ applicationMode = false }) {
                   </span>
                 )}
               </div>
-              <div className="form-group">
-                <label htmlFor="tutorHourlyRate">Hourly rate (₹) *</label>
-                <input
-                  id="tutorHourlyRate"
-                  name="hourlyRate"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={profile.hourlyRate}
-                  onChange={handleChange}
-                  disabled={applicationApproved}
-                  aria-invalid={Boolean(errors.hourlyRate)}
-                  required
-                />
-                {errors.hourlyRate && <span className="tutor-field-error">{errors.hourlyRate}</span>}
-              </div>
             </div>
           </section>
 
@@ -592,18 +565,14 @@ function TutorProfileForm({ applicationMode = false }) {
             <p>Save your tutor details above to continue with teaching topics, qualifications, and document uploads.</p>
           </section>
         )}
-        {!applicationMode && (
-          <>
-            <div className="profile-danger-zone">
-              <div>
-                <h3>Delete account</h3>
-                <p>Your login and personal details will be removed after password confirmation.</p>
-              </div>
-              <DeleteAccountButton onDeleted={handleAccountDeleted} />
-            </div>
-            <ChangePasswordForm />
-          </>
-        )}
+        <div className="profile-danger-zone">
+          <div>
+            <h3>Delete account</h3>
+            <p>Changed your mind? You can permanently delete your account without completing or submitting this application.</p>
+          </div>
+          <DeleteAccountButton onDeleted={handleAccountDeleted} />
+        </div>
+        {!applicationMode && <ChangePasswordForm />}
       </div>
     </TutorLayout>
   );
