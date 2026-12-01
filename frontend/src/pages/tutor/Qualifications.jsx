@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -12,7 +12,7 @@ import TutorLayout from '../../layouts/TutorLayout.jsx';
 import { api, errorMessage } from '../../services/api.js';
 import { getSavedCurrentLocation } from '../../services/location.js';
 
-function Qualifications({ embedded = false, profileReady = false }) {
+function Qualifications({ embedded = false, profileReady = false, registerApplicationSubmit }) {
   const navigate = useNavigate();
   const [profileExists, setProfileExists] = useState(false);
   const [profileComplete, setProfileComplete] = useState(false);
