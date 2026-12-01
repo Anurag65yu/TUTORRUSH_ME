@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   BookOpen,
+  CheckCircle2,
   FileText,
   GraduationCap,
   Plus,
@@ -92,6 +93,25 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
     } catch (requestError) {
       setError(errorMessage(requestError, 'Unable to save your qualifications.'));
       return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQualificationSubjectChange = async (qualificationId, subject) => {
+    setSaving(true);
+    setError('');
+    try {
+      const { data } = await api.patch(
+        `/tutors/profile/qualifications/${qualificationId}`,
+        { subject }
+      );
+      setQualifications((current) => current.map((item) =>
+        String(item._id) === String(qualificationId) ? data.qualification : item
+      ));
+      setMessage('Qualification subject saved.');
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to link this qualification to the subject.'));
     } finally {
       setSaving(false);
     }
@@ -485,7 +505,25 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                         <h3>{item.title}</h3>
                         <p className="qualification-institution">{item.institution || 'Institution not provided'}</p>
                         {item.year && <p className="qualification-year">Passing year: {item.year}</p>}
-                        <p className="qualification-year">Supports subject: <strong>{item.subject || 'Subject not specified — edit this qualification before submitting'}</strong></p>
+                        {item.subject ? (
+                          <p className="qualification-year">Supports subject: <strong>{item.subject}</strong></p>
+                        ) : (
+                          <div className="form-group">
+                            <label htmlFor={`qualification-subject-${item._id}`}>Link this qualification to a teaching subject *</label>
+                            <select
+                              id={`qualification-subject-${item._id}`}
+                              value=""
+                              onChange={(event) => handleQualificationSubjectChange(item._id, event.target.value)}
+                              disabled={saving || !selectedSubjects.length}
+                              required
+                            >
+                              <option value="">Choose subject</option>
+                              {selectedSubjects.map((subject) => (
+                                <option value={subject.name} key={subject._id}>{subject.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
                         <div className="qualification-document-actions">
                           {item.hasDocument && <span className="qualification-document-name" title={item.documentName}>{item.documentName}</span>}
                           {!applicationLocked && (
