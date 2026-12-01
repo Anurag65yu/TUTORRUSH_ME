@@ -382,7 +382,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                               ? current.filter((id) => id !== subject._id)
                               : [...current, subject._id]
                           )}
-                          disabled={applicationLocked}
+                          disabled={applicationLocked || !detailsReady}
                         />
                         <span>{subject.name}</span>
                       </label>
@@ -396,7 +396,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                           }))}
                           placeholder="Topics you can teach (separate with commas)"
                           aria-label={`Topics you teach in ${subject.name}`}
-                          disabled={applicationLocked}
+                          disabled={applicationLocked || !detailsReady}
                         />
                       )}
                     </div>
@@ -429,6 +429,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                       placeholder="e.g. B.Sc. Mathematics"
                       maxLength={200}
                       required
+                      disabled={!detailsReady || applicationLocked}
                     />
                   </div>
                   <div className="form-group">
@@ -440,6 +441,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                       placeholder="College, university, or board"
                       maxLength={200}
                       required
+                      disabled={!detailsReady || applicationLocked}
                     />
                   </div>
                   <div className="form-group">
@@ -453,6 +455,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                       onChange={(event) => setForm((current) => ({ ...current, year: event.target.value }))}
                       placeholder="e.g. 2024"
                       required
+                      disabled={!detailsReady || applicationLocked}
                     />
                   </div>
                   <div className="form-group">
@@ -462,7 +465,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                       value={form.subject}
                       onChange={(event) => setForm((current) => ({ ...current, subject: event.target.value }))}
                       required
-                      disabled={!selectedSubjects.length}
+                      disabled={!detailsReady || applicationLocked || !selectedSubjects.length}
                     >
                       <option value="">Choose a selected teaching subject</option>
                       {selectedSubjects.map((subject) => (
@@ -475,7 +478,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                     type="button"
                     className="btn btn-primary qualification-submit"
                     onClick={handleSubmit}
-                    disabled={saving || Boolean(uploadingQualificationId) || !selectedSubjects.length}
+                    disabled={!detailsReady || applicationLocked || saving || Boolean(uploadingQualificationId) || !selectedSubjects.length}
                   >
                     <Plus size={18} />
                     {saving ? 'Saving qualification...' : 'Add qualification'}
@@ -520,7 +523,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                             id={`qualification-subject-${item._id}`}
                             value={selectedSubjects.some((subject) => subject.name === item.subject) ? item.subject : ''}
                             onChange={(event) => handleQualificationSubjectChange(item._id, event.target.value)}
-                            disabled={saving || !selectedSubjects.length}
+                            disabled={!detailsReady || applicationLocked || saving || !selectedSubjects.length}
                             required
                           >
                             <option value="">Choose subject</option>
@@ -540,7 +543,7 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                                 type="file"
                                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                                 onChange={(event) => handleDocumentUpload(item._id, event)}
-                                disabled={Boolean(uploadingQualificationId) || saving}
+                                disabled={!detailsReady || applicationLocked || Boolean(uploadingQualificationId) || saving}
                                 aria-label={`Upload subject-related qualification document for ${item.title}`}
                               />
                             </label>
