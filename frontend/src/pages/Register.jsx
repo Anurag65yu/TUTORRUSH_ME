@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import {
   GraduationCap,
@@ -12,10 +13,14 @@ import {
 } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout.jsx';
 import { api, errorMessage } from '../services/api.js';
+import AuthContext from '../context/AuthContext.jsx';
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 
 const MIN_PASSWORD_LENGTH = 12;
 
 function Register() {
+  const auth = useContext(AuthContext);
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -28,6 +33,7 @@ function Register() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [resending, setResending] = useState(false);
   const [resendNotice, setResendNotice] = useState('');
@@ -42,6 +48,30 @@ function Register() {
 
     setError('');
     setNotice('');
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    setGoogleLoading(true);
+    setError('');
+    try {
+      const user = await auth.loginWithGoogle({
+        credential,
+        mode: 'register',
+        role: formData.role.toUpperCase(),
+      });
+      const roles = user.roles?.length ? user.roles : [user.role];
+      const defaultPath = roles.includes('ADMIN')
+        ? '/admin/dashboard'
+        : (user.role === 'TUTOR' ||
+          (roles.includes('TUTOR') && !roles.includes('STUDENT')))
+          ? '/tutor/dashboard'
+          : '/student/dashboard';
+      navigate(defaultPath, { replace: true });
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Unable to create your account with Google.'));
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -184,6 +214,20 @@ function Register() {
                     <option value="tutor">Tutor</option>
                   </select>
                 </div>
+
+                {!notice && (
+                  <>
+                    <GoogleAuthButton
+                      text="signup_with"
+                      onCredential={handleGoogleCredential}
+                      onError={setError}
+                    />
+                    {googleLoading && <p className="auth-helper-note">Creating your account with Google…</p>}
+                    <div className="auth-divider auth-google-divider">
+                      <span>OR SIGN UP WITH EMAIL</span>
+                    </div>
+                  </>
+                )}
 
                 <div className="form-group">
                   <label htmlFor="register-name">Full Name</label>
