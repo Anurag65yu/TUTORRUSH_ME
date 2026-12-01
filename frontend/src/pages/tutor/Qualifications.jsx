@@ -505,25 +505,21 @@ function Qualifications({ embedded = false, profileReady = false, registerApplic
                         <h3>{item.title}</h3>
                         <p className="qualification-institution">{item.institution || 'Institution not provided'}</p>
                         {item.year && <p className="qualification-year">Passing year: {item.year}</p>}
-                        {item.subject ? (
-                          <p className="qualification-year">Supports subject: <strong>{item.subject}</strong></p>
-                        ) : (
-                          <div className="form-group">
-                            <label htmlFor={`qualification-subject-${item._id}`}>Link this qualification to a teaching subject *</label>
-                            <select
-                              id={`qualification-subject-${item._id}`}
-                              value=""
-                              onChange={(event) => handleQualificationSubjectChange(item._id, event.target.value)}
-                              disabled={saving || !selectedSubjects.length}
-                              required
-                            >
-                              <option value="">Choose subject</option>
-                              {selectedSubjects.map((subject) => (
-                                <option value={subject.name} key={subject._id}>{subject.name}</option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
+                        <div className="form-group">
+                          <label htmlFor={`qualification-subject-${item._id}`}>Subject this qualification supports *</label>
+                          <select
+                            id={`qualification-subject-${item._id}`}
+                            value={selectedSubjects.some((subject) => subject.name === item.subject) ? item.subject : ''}
+                            onChange={(event) => handleQualificationSubjectChange(item._id, event.target.value)}
+                            disabled={saving || !selectedSubjects.length}
+                            required
+                          >
+                            <option value="">Choose subject</option>
+                            {selectedSubjects.map((subject) => (
+                              <option value={subject.name} key={subject._id}>{subject.name}</option>
+                            ))}
+                          </select>
+                        </div>
                         <div className="qualification-document-actions">
                           {item.hasDocument && <span className="qualification-document-name" title={item.documentName}>{item.documentName}</span>}
                           {!applicationLocked && (
