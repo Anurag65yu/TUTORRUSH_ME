@@ -31,19 +31,6 @@ const initialProfile = {
 function TutorProfileForm({ applicationMode = false }) {
   const auth = useContext(AuthContext);
   const navigate = useNavigate();
-  const registerApplicationSubmit = useCallback(
-    (handler) => setApplicationSubmitHandler(() => handler),
-    []
-  );
-  const handleFinalApplicationSubmit = async () => {
-    if (!applicationSubmitHandler) return;
-    setApplicationSubmitting(true);
-    try {
-      await applicationSubmitHandler();
-    } finally {
-      setApplicationSubmitting(false);
-    }
-  };
   const [profile, setProfile] = useState(initialProfile);
   const [savedProfile, setSavedProfile] = useState(initialProfile);
   const [errors, setErrors] = useState({});
@@ -58,6 +45,20 @@ function TutorProfileForm({ applicationMode = false }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const registerApplicationSubmit = useCallback(
+    (handler) => setApplicationSubmitHandler(() => handler),
+    []
+  );
+  const handleFinalApplicationSubmit = async () => {
+    if (!applicationSubmitHandler) return;
+    setApplicationSubmitting(true);
+    try {
+      await applicationSubmitHandler();
+    } finally {
+      setApplicationSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
