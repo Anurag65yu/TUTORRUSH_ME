@@ -63,6 +63,7 @@ function publicUser(user) {
     accountStatus: user.accountStatus,
     emailVerified: user.emailVerified,
     avatarUrl: user.avatarUrl || user.googlePicture || null,
+    hasCustomAvatar: Boolean(user.avatarUrl),
   };
 }
 
