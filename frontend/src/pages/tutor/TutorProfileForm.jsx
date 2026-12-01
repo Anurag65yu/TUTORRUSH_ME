@@ -295,7 +295,7 @@ function TutorProfileForm({ applicationMode = false }) {
             <h1>{applicationMode ? 'Tutor application' : 'My Tutor Profile'}</h1>
             <p>
               {applicationMode
-                ? 'Complete your details, choose what you teach, and upload your ID and supporting credentials for review.'
+                ? 'Complete the full application below with your personal details, qualifications, subjects, teaching mode, and verification documents. You can set your hourly rate after approval in My Pricing.'
                 : applicationApproved
                 ? 'Your approved teaching details are shown to students. Update your introduction whenever you like.'
                 : 'Complete your profile, teaching topics, qualifications, and supporting documents together in this application.'}
